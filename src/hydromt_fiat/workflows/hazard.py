@@ -89,6 +89,8 @@ def hazard_setup(
     attrs = {}
     hazard_data.name = name
 
+    # Mask the data's nodata to nan
+    hazard_data = hazard_data.raster.mask_nodata()
     # Check for unit
     conversion = standard_unit(unit)
     hazard_data *= conversion.magnitude
