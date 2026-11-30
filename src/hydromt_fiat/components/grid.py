@@ -362,6 +362,7 @@ only resolution set"
                 reproj_fn="reproject_like",
                 inplace=inplace,
                 other=ds_like,
+                **kwargs,
             )
 
         # Check whether the component to reproject to is a valid one
