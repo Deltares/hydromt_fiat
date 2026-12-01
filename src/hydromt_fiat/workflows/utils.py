@@ -7,6 +7,35 @@ import xarray as xr
 from hydromt_fiat.utils import INDEX, VALUE, create_query
 
 
+def ensure_dataset(
+    data: xr.DataArray | xr.Dataset,
+    name: str | None = None,
+) -> xr.Dataset:
+    """Ensure data is of xarray dataset type.
+
+    Parameters
+    ----------
+    data : xr.DataArray | xr.Dataset
+        The data, either a data array or a dataset.
+    name : str | None, optional
+        The name of the array if the data is of type data array, by default None.
+
+    Returns
+    -------
+    xr.Dataset
+        Dataset.
+    """
+    # First check the input and typing
+    if isinstance(data, xr.DataArray):
+        if data.name is None and name is None:
+            raise ValueError("DataArray can't be set without a name")
+        data.name = name or data.name
+        data = data.to_dataset()
+    if not isinstance(data, xr.Dataset):
+        raise TypeError(f"Wrong input data type: '{data.__class__.__name__}'")
+    return data
+
+
 def process_table(
     table: gpd.GeoDataFrame | pd.DataFrame | dict[str, float | int],
     column_name: str = VALUE,
@@ -61,19 +90,3 @@ def process_table(
             table = table.T.reset_index(names=index_name)
 
     return table
-
-
-def ensure_dataset(
-    data: xr.DataArray | xr.Dataset,
-    name: str | None = None,
-) -> xr.Dataset:
-    """Ensure the data is of dataset typing."""
-    # First check the input and typing
-    if isinstance(data, xr.DataArray):
-        if data.name is None and name is None:
-            raise ValueError("DataArray can't be set without a name")
-        data.name = name or data.name
-        data = data.to_dataset()
-    if not isinstance(data, xr.Dataset):
-        raise TypeError(f"Wrong input data type: '{data.__class__.__name__}'")
-    return data

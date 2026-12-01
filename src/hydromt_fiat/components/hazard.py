@@ -211,7 +211,7 @@ class HazardComponent(GridComponent):
             Whether to create a region based on the no nodata values of the hazard data.
             By default False.
         read_kwargs : dict, optional
-            Optional keyword arguments for reading the `hazard_fnames` data. These
+            Optional keyword arguments for reading the `hazard_fname` data. These
             arguments are passed to the HydroMT
             :py:meth:`~hydromt.DataCatalog.get_rasterdataset` method. By default None.
 

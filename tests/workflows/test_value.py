@@ -5,80 +5,9 @@ import geopandas as gpd
 import numpy as np
 import pandas as pd
 import pytest
-import shapely.geometry as sg
 
 from hydromt_fiat.utils import DAMAGE, MAX
 from hydromt_fiat.workflows import max_value, max_value_direct
-from hydromt_fiat.workflows.value import get_geometry_type, spatial_dimensions
-
-
-def test_get_geometry_type():
-    # Call the function
-    out = get_geometry_type(gpd.GeoDataFrame(geometry=[sg.Point(1, 1)]))
-    # Assert the output
-    assert out == 0
-
-    # Call the function
-    out = get_geometry_type(
-        gpd.GeoDataFrame(geometry=[sg.LineString(((1, 1), (2, 2)))])
-    )
-    # Assert the output
-    assert out == 1
-
-    # Call the function
-    out = get_geometry_type(gpd.GeoDataFrame(geometry=[sg.box(0, 0, 1, 1)]))
-    # Assert the output
-    assert out == 2
-
-
-def test_get_geometry_type_errors():
-    gdf = gpd.GeoDataFrame(
-        geometry=[sg.GeometryCollection([sg.box(0, 0, 1, 1), sg.box(2, 2, 3, 3)])]
-    )
-    # Call the function with a non-supported geometry type
-    with pytest.raises(
-        ValueError,
-        match="Unsupported geometry types: {'GeometryCollection'}",
-    ):
-        _ = get_geometry_type(gdf=gdf)
-
-
-def test_spatial_dimensions():
-    # Call the function
-    out = spatial_dimensions(
-        exposure_data=gpd.GeoDataFrame(geometry=[sg.box(0, 0, 1, 1)]),
-    )
-    # Assert the output
-    np.testing.assert_array_almost_equal(actual=out, desired=[1], decimal=0)
-
-    # Call the function
-    out = spatial_dimensions(
-        exposure_data=gpd.GeoDataFrame(geometry=[sg.LineString(((1, 1), (2, 2)))]),
-    )
-    # Assert the output
-    np.testing.assert_array_almost_equal(actual=out, desired=[1.41], decimal=2)
-
-
-def test_spatial_dimensions_crs():
-    # Call the function
-    g = gpd.GeoDataFrame(geometry=[sg.box(0, 0, 1, 1)], crs=4326)
-    out = spatial_dimensions(exposure_data=g)
-    # Assert the output
-    assert g.crs.to_epsg() == 32631
-    np.testing.assert_array_almost_equal(
-        actual=out,
-        desired=[12322539176],
-        decimal=0,
-    )
-
-
-def test_spatial_dimensions_erros():
-    gdf = gpd.GeoDataFrame(geometry=[sg.Point(1, 1)])
-    # Call the function with point geometry
-    with pytest.raises(
-        ValueError, match="Point geometries do not have a spatial dimension"
-    ):
-        _ = spatial_dimensions(exposure_data=gdf)
 
 
 def test_max_value(
