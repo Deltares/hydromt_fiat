@@ -97,6 +97,7 @@ def test_rasterize(
         geom=exposure_vector_clipped,
         column="max_damage_structure",
         ds_like=hazard_clipped,
+        all_touched=True,
     )
 
     # Assert the output
@@ -110,6 +111,7 @@ def test_rasterize(
         column="max_damage_structure",
         ds_like=hazard_clipped,
         method="replace",
+        all_touched=True,
     )
 
     # Assert the output

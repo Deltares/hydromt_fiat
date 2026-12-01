@@ -2,16 +2,21 @@
 
 import logging
 import math
+from threading import Lock
 
 import geopandas as gpd
 import numpy as np
 import xarray as xr
 from affine import Affine
-from hydromt.gis import full
 from hydromt.model.processes.grid import grid_from_rasterdataset
+from rasterio import features
 from rasterio.enums import MergeAlg
 
+from hydromt_fiat.gis.raster_utils import full
+
 __all__ = ["expand_raster_to_bounds"]
+
+_rasterize_lock = Lock()
 
 logger = logging.getLogger(f"hydromt.{__name__}")
 
@@ -127,16 +132,148 @@ def merge_rasters(
     return ds
 
 
+def _rasterize_chunk(
+    chunk: xr.DataArray,
+    *,
+    gdf: gpd.GeoDataFrame,
+    column: str,
+    gtf: tuple[float, ...],
+    dims: dict[str, int],
+    dtype: np.floating | np.integer,
+    nodata: float | int,
+    all_touched: bool = False,
+    merge_alg: MergeAlg = MergeAlg.add,
+):
+    """Rasterize geometry data into a chunk of the grid."""
+    # Unpack the dims
+    dim_ids = list(dims.values())
+    dims = list(dims.keys())
+    # Get dimension values
+    yvals = chunk[dims[0]].values
+    xvals = chunk[dims[1]].values
+    # Get geospatial meta
+    bounds = (
+        min(xvals) - 0.5 * abs(gtf[0]),
+        min(yvals) - 0.5 * abs(gtf[4]),
+        max(xvals) + 0.5 * abs(gtf[0]),
+        max(yvals) + 0.5 * abs(gtf[4]),
+    )
+    shape = [0, 0]
+    shape[dim_ids[0]] = yvals.size
+    shape[dim_ids[1]] = xvals.size
+    transform = Affine(
+        abs(gtf[0]),
+        gtf[1],
+        bounds[0],
+        gtf[3],
+        -abs(gtf[4]),
+        bounds[3],
+    )
+
+    # Candidate geometries
+    found = list(gdf.sindex.intersection(bounds))
+
+    # If nothing found return directly
+    if not found:
+        return xr.DataArray(
+            np.full(shape=shape, fill_value=nodata, dtype=dtype),
+            coords=chunk.coords,
+            dims=chunk.dims,
+        )
+
+    # If found, select the geometries
+    geometries = gdf.iloc[found]
+    # Create a mapping of geometries and values
+    geometry_values = zip(
+        geometries.geometry,
+        geometries[column],
+        strict=False,
+    )
+    # Burn in with rasterio
+    # TODO sadly, rasterio's memory dataset is not thread safe (GDAL), so this is needed
+    with _rasterize_lock:
+        burned = features.rasterize(
+            shapes=geometry_values,
+            out_shape=shape,
+            fill=nodata,
+            transform=transform,
+            dtype=dtype,
+            all_touched=all_touched,
+            merge_alg=merge_alg,
+        )
+    # Return the burned in values
+    return xr.DataArray(burned, coords=chunk.coords, dims=chunk.dims)
+
+
+def _rasterize_lazy(
+    geom: gpd.GeoDataFrame,
+    column: str,
+    da_like: xr.DataArray | xr.Dataset,
+    all_touched: bool = False,
+    merge_alg: MergeAlg = MergeAlg.add,
+) -> xr.DataArray:
+    """Rasterize geometry data lazily.
+
+    Parameters
+    ----------
+    geom : gpd.GeoDataFrame
+        The geometry data.
+    column : str
+        The column of the geometry data from which to take the values to burn in.
+    da_like : xr.DataArray | xr.Dataset
+        The definition of the dataset to burn the values in.
+    all_touched : bool, optional
+        Whether or not to cover all cells touched by the geometries, by default False.
+    merge_alg : MergeAlg, optional
+        The method of which to merge values when rasterizing values into the same
+        cell, choose between 'add' and 'replace'. By default 'add'.
+
+    Returns
+    -------
+    xr.DataArray
+        The DataArray with burned in values (lazy).
+    """
+    # Build the spatial index once
+    _ = geom.sindex
+
+    # Sort the dim indices
+    yi = da_like.dims.index(da_like.raster.y_dim)
+    xi = da_like.dims.index(da_like.raster.x_dim)
+    yi = int(yi > xi)
+    xi = abs(yi - 1)
+    dims = {da_like.raster.y_dim: yi, da_like.raster.x_dim: xi}
+
+    # Map the blocks
+    da = xr.map_blocks(
+        _rasterize_chunk,
+        da_like,
+        kwargs={
+            "gdf": geom,
+            "column": column,
+            "gtf": da_like.raster.transform,
+            "dims": dims,
+            "dtype": da_like.dtype,
+            "nodata": da_like.raster.nodata,
+            "all_touched": all_touched,
+            "merge_alg": merge_alg,
+        },
+        template=da_like,
+    )
+    # Return the burned in dataset
+    return da
+
+
 def rasterize(
     geom: gpd.GeoDataFrame,
     column: str,
     ds_like: xr.DataArray | xr.Dataset,
     *,
-    dtype=np.float32,
-    nodata=np.nan,
-    fill_value=np.nan,
-    all_touched: bool = True,
+    dtype: np.floating | np.integer = np.float32,
+    nodata: float | int = np.nan,
+    fill_value: float | int = np.nan,
+    all_touched: bool = False,
     method: str = "add",
+    lazy: bool = False,
 ) -> xr.DataArray:
     """Rasterize geometrie column value into a data array.
 
@@ -150,11 +287,11 @@ def rasterize(
         The column values to rasterize.
     ds_like : xr.DataArray | xr.Dataset
         The blueprint data array.
-    dtype : _type_, optional
+    dtype : np.floating | np.integer, optional
         The data type of the output data array, by default np.float32.
-    nodata : _type_, optional
+    nodata : float | int, optional
         The nodata value, by default np.nan.
-    fill_value : _type_, optional
+    fill_value : float | int, optional
         The fill value. This value is ignored when `method` is set to 'add'.
         By default np.nan.
     all_touched : bool, optional
@@ -176,25 +313,41 @@ def rasterize(
     if method == "add":
         temp_nodata = 0
         fill_value = 0
+    # Get the chunk from the data
+    chunks = (
+        ds_like.data.chunksize
+        if (hasattr(ds_like, "data") and hasattr(ds_like.data, "chunksize"))
+        else None
+    )
     # Create the new data array based on the existing raster definition
     da = full(
-        coords={d: c for d, c in ds_like.coords.items() if d in ds_like.dims},
+        coords={d: ds_like[d].values for d in ds_like.dims},
         nodata=temp_nodata,
         fill_value=fill_value,
         dtype=dtype,
         crs=ds_like.raster.crs,
         name="data",
         lazy=True,
+        chunks=chunks,
     )
     # Rasterize it
-    da = da.raster.rasterize(
-        geom,
-        col_name=column,
-        nodata=temp_nodata,
-        all_touched=all_touched,
-        dtype=dtype,
-        merge_alg=getattr(MergeAlg, method),
-    )
+    if not lazy:
+        da = da.raster.rasterize(
+            geom,
+            col_name=column,
+            nodata=temp_nodata,
+            all_touched=all_touched,
+            dtype=dtype,
+            merge_alg=getattr(MergeAlg, method),
+        )
+    else:
+        da = _rasterize_lazy(
+            geom,
+            column=column,
+            da_like=da,
+            all_touched=all_touched,
+            merge_alg=getattr(MergeAlg, method),
+        )
 
     # Return the nodata setting to the one provided
     da = da.raster.mask_nodata(nodata)
