@@ -2,10 +2,12 @@ import math
 
 import geopandas as gpd
 import numpy as np
+import pytest
+import shapely.geometry as sg
 import xarray as xr
 
 from hydromt_fiat.gis import create_square_vector_grid
-from hydromt_fiat.gis.vector import vectorize
+from hydromt_fiat.gis.vector import spatial_dimensions, vectorize
 from hydromt_fiat.utils import SQUARE__ID
 
 
@@ -53,6 +55,44 @@ def test_create_square_vector_grid_unit(
         )
         == 9
     )
+
+
+def test_spatial_dimensions():
+    # Call the function
+    out = spatial_dimensions(
+        exposure_data=gpd.GeoDataFrame(geometry=[sg.box(0, 0, 1, 1)]),
+    )
+    # Assert the output
+    np.testing.assert_array_almost_equal(actual=out, desired=[1], decimal=0)
+
+    # Call the function
+    out = spatial_dimensions(
+        exposure_data=gpd.GeoDataFrame(geometry=[sg.LineString(((1, 1), (2, 2)))]),
+    )
+    # Assert the output
+    np.testing.assert_array_almost_equal(actual=out, desired=[1.41], decimal=2)
+
+
+def test_spatial_dimensions_crs():
+    # Call the function
+    g = gpd.GeoDataFrame(geometry=[sg.box(0, 0, 1, 1)], crs=4326)
+    out = spatial_dimensions(exposure_data=g)
+    # Assert the output
+    assert g.crs.to_epsg() == 32631
+    np.testing.assert_array_almost_equal(
+        actual=out,
+        desired=[12322539176],
+        decimal=0,
+    )
+
+
+def test_spatial_dimensions_erros():
+    gdf = gpd.GeoDataFrame(geometry=[sg.Point(1, 1)])
+    # Call the function with point geometry
+    with pytest.raises(
+        ValueError, match="Point geometries do not have a spatial dimension"
+    ):
+        _ = spatial_dimensions(exposure_data=gdf)
 
 
 def test_vectorize(

@@ -2,6 +2,7 @@
 
 import logging
 from abc import abstractmethod
+from pathlib import Path
 from typing import Any
 
 import geopandas as gpd
@@ -13,6 +14,7 @@ from hydromt.model.steps import hydromt_step
 from pydantic import BaseModel
 from pyproj.crs import CRS
 
+from hydromt_fiat import workflows
 from hydromt_fiat.utils import NAME
 
 __all__ = ["GeomsComponent"]
@@ -162,6 +164,33 @@ i.e. a GeoDataFrame or run the appropriate `create` method with '{name}' as inpu
         return data
 
     @hydromt_step
+    def query(
+        self,
+        geom_name: str,
+        query: str,
+    ) -> None:
+        """Query a geometry dataset to select a subsection of the data.
+
+        Parameters
+        ----------
+        geom_name : str
+            The name of the dataset in the `data` attribute of the component.
+        query : str
+            The query used on the data to make a selection of the data. For more
+            information on how to query the geomerty data, please refer to the
+            `pandas eval function page <https://pandas.pydata.org/docs/reference/api/pandas.eval.html#pandas.eval>`_.
+            Everything mentioned there is accepted here.
+        """
+        # Assert the presence of the data
+        self._assert_entry(geom_name)
+
+        # Query the data
+        geom_data = self.data[geom_name].query(query)
+
+        # Set the data
+        self.set(geom_data, name=geom_name, replace=False)
+
+    @hydromt_step
     def reproject(
         self,
         crs: CRS | int | str,
@@ -206,6 +235,63 @@ i.e. a GeoDataFrame or run the appropriate `create` method with '{name}' as inpu
             self._data = data
             return None
         return data
+
+    @hydromt_step
+    def sample(
+        self,
+        geom_name: str,
+        grid_fname: Path | str,
+        column_name: str,
+        method: str = "point",
+        all_touched: bool = True,
+        read_kwargs: dict | None = None,
+    ) -> None:
+        """Sample grid data to geometry data.
+
+        Parameters
+        ----------
+        geom_name : str,
+            Name of the geometry data to add the grid data to. This dataset needs to be
+            present in the `data` attribute of the component.
+        grid_fname : Path | str
+            Name of/ path to the dataset from which to sample the data.
+        column_name : str
+            Name of the column added to the geodataframe.
+        method : str, optional
+            The method of sampling the data. If the method is not set to 'point' and the
+            geometry data is not of data type point, the method is forwarded to the
+            `zonal_stats` method from hydromt. By default 'point'.
+        all_touched : bool, optional
+            Whether to use all cells touched by the geometry when calculating the zonal
+            statistics. This is only applicable when the goemetry data is not point data
+            and method is not set 'point'. By default True.
+        read_kwargs : dict, optional
+            Optional keyword arguments for reading the `grid_fname` data. These
+            arguments are passed to the HydroMT
+            :py:meth:`~hydromt.DataCatalog.get_rasterdataset` method. By default None.
+
+        """
+        # Assert the presence of the data
+        self._assert_entry(geom_name)
+
+        # Get the data from the catalog
+        grid_data = self.data_catalog.get_rasterdataset(
+            data_like=grid_fname,
+            geom=self.model.region,
+            **(read_kwargs or {}),
+        )
+
+        # Sample the data
+        geom_sampled = workflows.sample_grid_to_geom(
+            geom_data=self.data[geom_name],
+            grid_data=grid_data,
+            column_name=column_name,
+            method=method,
+            all_touched=all_touched,
+        )
+
+        # Set the data
+        self.set(geom_sampled, name=geom_name, replace=False)
 
     def set(
         self,

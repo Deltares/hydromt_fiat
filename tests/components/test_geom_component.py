@@ -9,6 +9,7 @@ from pydantic import ValidationError
 from pyproj.crs import CRS
 from pytest_mock import MockerFixture
 
+from hydromt_fiat import FIATModel
 from hydromt_fiat.components.geom import GeomsComponent
 from hydromt_fiat.settings.variables import Variable
 
@@ -184,6 +185,39 @@ def test_geom_component_clip_inplace(
     assert component.data["foo"].shape[0] == 12
 
 
+def test_geom_component_query(
+    mock_model: MagicMock,
+    exposure_vector_clipped: gpd.GeoDataFrame,
+):
+    # Set up the component
+    component = GeomsComponent(model=mock_model)
+
+    # Set data like a dummy
+    component._data = {"foo": exposure_vector_clipped}
+    # Assert the current state, i.e. amount of rows
+    assert component.data["foo"].shape[0] == 12
+
+    # Call the query method
+    component.query(geom_name="foo", query="object_id < 5")
+    # Assert the state after
+    assert component.data["foo"].shape[0] == 5
+    assert component.data["foo"]["object_id"].max() == 4
+
+
+def test_geom_component_query_errors(
+    mock_model: MagicMock,
+):
+    # Set up the component
+    component = GeomsComponent(model=mock_model("geom"))
+
+    # Data name not present
+    with pytest.raises(
+        RuntimeError,
+        match="Choose from already present geometries",
+    ):
+        component.query(geom_name="foo", query="object_id < 5")
+
+
 def test_geom_component_reproject(
     mock_model: MagicMock,
     build_region: gpd.GeoDataFrame,
@@ -248,6 +282,76 @@ def test_geom_component_reproject_nothing(
     # Assert the output
     assert ds["ds1"].crs.to_epsg() == 4326  # Still
     assert id_before == id(ds["ds1"])  # Same dataset, nothing happened
+
+
+def test_geom_component_sample(
+    model_with_region: FIATModel,
+    exposure_vector_clipped: gpd.GeoDataFrame,
+):
+    # Set up the component
+    component = GeomsComponent(model=model_with_region)
+
+    # Set data like a dummy
+    component._data = {"foo": exposure_vector_clipped}
+    assert "depth" not in component.data["foo"].columns
+
+    # Call the sample method
+    component.sample(
+        geom_name="foo",
+        grid_fname="flood_event",
+        column_name="depth",
+    )
+    # Assert the state after
+    assert "depth" in component.data["foo"].columns
+    assert component.data["foo"].shape[0] == 12
+    np.testing.assert_almost_equal(
+        component.data["foo"]["depth"].mean(),
+        desired=1.786,
+        decimal=3,
+    )
+
+
+def test_geom_component_sample_method(
+    model_with_region: FIATModel,
+    exposure_vector_clipped: gpd.GeoDataFrame,
+):
+    # Set up the component
+    component = GeomsComponent(model=model_with_region)
+
+    # Set data like a dummy
+    component._data = {"foo": exposure_vector_clipped}
+
+    # Call the sample method with a zonal statistic
+    component.sample(
+        geom_name="foo",
+        grid_fname="flood_event",
+        column_name="depth",
+        method="max",
+    )
+    # Assert the state after
+    np.testing.assert_almost_equal(
+        component.data["foo"]["depth"].mean(),
+        desired=1.887,
+        decimal=3,
+    )
+
+
+def test_geom_component_sample_errors(
+    model_with_region: FIATModel,
+):
+    # Set up the component
+    component = GeomsComponent(model=model_with_region)
+
+    # Data name not present
+    with pytest.raises(
+        RuntimeError,
+        match="Choose from already present geometries",
+    ):
+        component.sample(
+            geom_name="foo",
+            grid_fname="flood_event",
+            column_name="depth",
+        )
 
 
 def test_geom_component_set(

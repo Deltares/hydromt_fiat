@@ -5,9 +5,8 @@ import logging
 import geopandas as gpd
 import numpy as np
 import pandas as pd
-import shapely.geometry as sg
-from hydromt.gis import utm_crs
 
+from hydromt_fiat.gis.vector import spatial_dimensions
 from hydromt_fiat.utils import (
     COST__TYPE,
     IMPACT__SUBTYPE,
@@ -19,41 +18,6 @@ from hydromt_fiat.workflows.impact import filter_impact
 __all__ = ["max_value"]
 
 logger = logging.getLogger(f"hydromt.{__name__}")
-
-
-def get_geometry_type(
-    gdf: gpd.GeoDataFrame,
-):
-    types = set(gdf.geom_type.unique())
-    if types <= {sg.Polygon.__name__, sg.MultiPolygon.__name__}:
-        return 2
-    elif types <= {sg.LineString.__name__, sg.MultiLineString.__name__}:
-        return 1
-    elif types <= {sg.Point.__name__, sg.MultiPoint.__name__}:
-        return 0
-    else:
-        raise ValueError(f"Unsupported geometry types: {types}")
-
-
-def spatial_dimensions(
-    exposure_data: gpd.GeoDataFrame,
-):
-    # Ensure the geometry is a non geographic CRS
-    if exposure_data.crs is not None and exposure_data.crs.is_geographic:
-        crs = utm_crs(exposure_data.total_bounds)
-        exposure_data.to_crs(crs, inplace=True)
-
-    # Get the geometry type
-    geom_type = get_geometry_type(exposure_data)
-
-    # Return the appropriate spatial dimension based on the geometry type
-    match geom_type:
-        case 0:
-            raise ValueError("Point geometries do not have a spatial dimension")
-        case 1:
-            return exposure_data.length
-        case 2:
-            return exposure_data.area
 
 
 def max_value(

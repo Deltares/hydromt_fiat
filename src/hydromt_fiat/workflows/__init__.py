@@ -18,6 +18,7 @@ from .exposure_grid import (
     exposure_grid_from_geometries,
     infer_exposure_grid_attrs,
 )
+from .geom import sample_grid_to_geom
 from .grid import grid_fixed_from_finite
 from .hazard import hazard_setup, infer_hazard_attrs
 from .utils import ensure_dataset, process_table
@@ -56,6 +57,7 @@ __all__ = [
     "prep_data_for_aggregation",
     "process_table",
     "process_vulnerability_link",
+    "sample_grid_to_geom",
     "vulnerability_nd_from_1d",
     "vulnerability_setup",
     "vulnerability_shared_curves",

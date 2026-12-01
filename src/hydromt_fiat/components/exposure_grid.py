@@ -230,7 +230,7 @@ class ExposureGridComponent(GridComponent):
             region. Nothing is done when the exposure data already covers the region.
             By default True.
         read_kwargs : dict, optional
-            Optional keyword arguments for reading the `exposure_fnames` data. These
+            Optional keyword arguments for reading the `exposure_fname` data. These
             arguments are passed to the HydroMT
             :py:meth:`~hydromt.DataCatalog.get_rasterdataset` method. By default None.
         read_link_kwargs : dict, optional
