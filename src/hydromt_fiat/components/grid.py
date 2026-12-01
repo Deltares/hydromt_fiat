@@ -74,7 +74,12 @@ class GridComponent(SpatialModelComponent):
             if self.root.is_reading_mode() and not skip_read:
                 self.read()
 
-    def _reproject(self, method: str, inplace: bool, **kwargs) -> xr.Dataset | None:
+    def _reproject(
+        self,
+        reproj_fn: str,
+        inplace: bool,
+        **kwargs,
+    ) -> xr.Dataset | None:
         """Reproject data."""
         # Check the spatial component
         if not check_spatial(self.data):
@@ -90,7 +95,7 @@ class GridComponent(SpatialModelComponent):
             if not check_spatial(self.data[var]):
                 data.append(self.data[var])
                 continue
-            da = getattr(self.data[var].raster, method)(**kwargs)
+            da = getattr(self.data[var].raster, reproj_fn)(**kwargs)
             data.append(da)
         # Merge the data back together
         data = xr.merge(data, compat="no_conflicts")
@@ -282,6 +287,7 @@ only resolution set"
         self,
         crs: CRS | int | str,
         inplace: bool = False,
+        **kwargs,
     ) -> xr.Dataset | None:
         """Reproject the gridded data.
 
@@ -292,6 +298,9 @@ only resolution set"
         inplace : bool, optional
             Whether to do the reprojection in place or return a new xr.Dataset,
             by default False.
+        **kwargs : dict
+            Additional keyword arguments to be passed to the `reproject` function
+            from hydromt.
 
         Returns
         -------
@@ -311,13 +320,19 @@ only resolution set"
             f"to {crs_representation(crs)}"
         )
         # Call the internal reproject method
-        return self._reproject(method="reproject", inplace=inplace, dst_crs=crs)
+        return self._reproject(
+            reproj_fn="reproject",
+            inplace=inplace,
+            dst_crs=crs,
+            **kwargs,
+        )
 
     @hydromt_step
     def reproject_like(
         self,
         ds_like: str | xr.Dataset | xr.DataArray,
         inplace: bool = False,
+        **kwargs,
     ) -> xr.Dataset | None:
         """Reproject the gridded data according to another dataset.
 
@@ -329,6 +344,9 @@ only resolution set"
         inplace : bool, optional
             Whether to do the reprojection in place or return a new xr.Dataset,
             by default False.
+        **kwargs : dict
+            Additional keyword arguments to be passed to the `reproject_like` function
+            from hydromt.
 
         Returns
         -------
@@ -341,9 +359,10 @@ only resolution set"
             logger.info(f"Reprojecting data in {self.__class__.__name__} to {name}")
             # Call the internal reproject method
             return self._reproject(
-                method="reproject_like",
+                reproj_fn="reproject_like",
                 inplace=inplace,
                 other=ds_like,
+                **kwargs,
             )
 
         # Check whether the component to reproject to is a valid one
@@ -361,7 +380,12 @@ only resolution set"
 
         logger.info(f"Reprojecting data in {self.__class__.__name__} to {name}")
         # Call the internal reproject method
-        return self._reproject(method="reproject_like", inplace=inplace, other=ds_like)
+        return self._reproject(
+            reproj_fn="reproject_like",
+            inplace=inplace,
+            other=ds_like,
+            **kwargs,
+        )
 
     def set(
         self,
