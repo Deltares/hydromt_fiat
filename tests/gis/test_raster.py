@@ -4,8 +4,13 @@ import geopandas as gpd
 import numpy as np
 import pytest
 import xarray as xr
+from affine import Affine
+from rasterio.enums import MergeAlg
+from shapely.geometry import box
 
 from hydromt_fiat.gis.raster import (
+    _rasterize_chunk,
+    _rasterize_lazy,
     expand_raster_to_bounds,
     merge_rasters,
     rasterize,
@@ -88,6 +93,73 @@ def test_merge_rasters(
     assert isinstance(ds, xr.Dataset)
 
 
+def test__rasterize_chunk():
+    # Two overlapping squares, the second one covers 1 cell of the first one
+    gdf = gpd.GeoDataFrame(
+        {"value": [5.0, 2.0]},
+        geometry=[box(0, 0, 2, 2), box(1, 1, 3, 3)],
+        crs=4326,
+    )
+
+    # Call the function
+    out = _rasterize_chunk(
+        gdf=gdf,
+        column="value",
+        bounds=(0.0, 0.0, 10.0, 10.0),
+        shape=(10, 10),
+        transform=Affine(1, 0, 0, 0, -1, 10),
+        dtype=np.float32,
+        nodata=0,
+        merge_alg=MergeAlg.add,
+    )
+
+    # Assert the output
+    assert out.shape == (10, 10)
+    assert out.dtype == np.float32
+    assert (out == 0).sum() == 100 - 7
+    assert out.sum() == 5 * 4 + 2 * 4
+    assert out[8, 1] == 7  # The overlapping cell
+
+
+def test__rasterize_chunk_nothing():
+    gdf = gpd.GeoDataFrame({"value": [5.0]}, geometry=[box(0, 0, 2, 2)], crs=4326)
+
+    # Call the function with bounds without any geometry
+    out = _rasterize_chunk(
+        gdf=gdf,
+        column="value",
+        bounds=(5.0, 5.0, 10.0, 10.0),
+        shape=(5, 5),
+        transform=Affine(1, 0, 5, 0, -1, 10),
+        dtype=np.float32,
+        nodata=0,
+    )
+
+    # Assert the output
+    assert out.shape == (5, 5)
+    assert np.all(out == 0)
+
+
+def test__rasterize_lazy(raster: xr.DataArray):
+    da_like = raster().chunk({"y": 5, "x": 4})
+    da_like.raster.set_nodata(0)  # Merging by adding requires a zero background
+    gdf = gpd.GeoDataFrame(
+        {"value": [5.0, 2.0]},
+        geometry=[box(0, 0, 2, 2), box(1, 1, 7, 3)],  # The latter crosses chunks
+        crs=4326,
+    )
+
+    # Call the function
+    da = _rasterize_lazy(geom=gdf, column="value", da_like=da_like)
+
+    # Assert the output
+    assert da.chunks == da_like.chunks
+    assert da.dims == da_like.dims
+    assert da.shape == (10, 10)
+    assert da.values.sum() == 5 * 4 + 2 * 12
+    assert da.values[8, 1] == 7  # The overlapping cell
+
+
 def test_rasterize(
     exposure_vector_clipped: gpd.GeoDataFrame,
     hazard_clipped: xr.Dataset,
@@ -123,6 +195,46 @@ def test_rasterize(
         decimal=0,
     )
     assert np.nansum(out2) < np.nansum(out)
+
+    # Default is not touching all cells
+    out3 = rasterize(
+        geom=exposure_vector_clipped,
+        column="max_damage_structure",
+        ds_like=hazard_clipped,
+    )
+
+    # Assert the output
+    assert out3.raster.shape == hazard_clipped.raster.shape
+    assert np.nansum(out3) < np.nansum(out)
+
+
+@pytest.mark.parametrize("all_touched", [False, True])
+def test_rasterize_lazy(
+    all_touched: bool,
+    exposure_vector_clipped: gpd.GeoDataFrame,
+    hazard_clipped: xr.Dataset,
+):
+    da_like = hazard_clipped[list(hazard_clipped.data_vars)[0]].chunk({"y": 4, "x": 3})
+
+    # Call the function
+    out = rasterize(
+        geom=exposure_vector_clipped,
+        column="max_damage_structure",
+        ds_like=da_like,
+        all_touched=all_touched,
+        lazy=True,
+    )
+
+    # Assert the output, should be lazy and the same as the eager result
+    assert out.chunks == da_like.chunks
+    assert out.raster.shape == da_like.raster.shape
+    expected = rasterize(
+        geom=exposure_vector_clipped,
+        column="max_damage_structure",
+        ds_like=da_like,
+        all_touched=all_touched,
+    )
+    np.testing.assert_allclose(out.values, expected.values, rtol=1e-5)
 
 
 def test_rasterize_errors(exposure_vector_clipped: gpd.GeoDataFrame):
