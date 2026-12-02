@@ -2,8 +2,11 @@
 
 import logging
 import math
+from itertools import product
 from threading import Lock
 
+import dask
+import dask.array as dar
 import geopandas as gpd
 import numpy as np
 import xarray as xr
@@ -12,7 +15,7 @@ from hydromt.model.processes.grid import grid_from_rasterdataset
 from rasterio import features
 from rasterio.enums import MergeAlg
 
-from hydromt_fiat.gis.raster_utils import full
+from hydromt_fiat.gis.raster_utils import force_ns, full
 
 __all__ = ["expand_raster_to_bounds"]
 
@@ -133,12 +136,11 @@ def merge_rasters(
 
 
 def _rasterize_chunk(
-    chunk: xr.DataArray,
-    *,
     gdf: gpd.GeoDataFrame,
     column: str,
-    gtf: tuple[float, ...],
-    dims: dict[str, int],
+    bounds: tuple[float, ...],
+    shape: tuple[int, int],
+    transform: tuple[float, ...],
     dtype: np.floating | np.integer,
     nodata: float | int,
     all_touched: bool = False,
@@ -146,40 +148,13 @@ def _rasterize_chunk(
 ):
     """Rasterize geometry data into a chunk of the grid."""
     # Unpack the dims
-    dim_ids = list(dims.values())
-    dims = list(dims.keys())
-    # Get dimension values
-    yvals = chunk[dims[0]].values
-    xvals = chunk[dims[1]].values
-    # Get geospatial meta
-    bounds = (
-        min(xvals) - 0.5 * abs(gtf[0]),
-        min(yvals) - 0.5 * abs(gtf[4]),
-        max(xvals) + 0.5 * abs(gtf[0]),
-        max(yvals) + 0.5 * abs(gtf[4]),
-    )
-    shape = [0, 0]
-    shape[dim_ids[0]] = yvals.size
-    shape[dim_ids[1]] = xvals.size
-    transform = Affine(
-        abs(gtf[0]),
-        gtf[1],
-        bounds[0],
-        gtf[3],
-        -abs(gtf[4]),
-        bounds[3],
-    )
 
     # Candidate geometries
     found = list(gdf.sindex.intersection(bounds))
 
     # If nothing found return directly
     if not found:
-        return xr.DataArray(
-            np.full(shape=shape, fill_value=nodata, dtype=dtype),
-            coords=chunk.coords,
-            dims=chunk.dims,
-        )
+        return np.full(shape=shape, fill_value=nodata, dtype=dtype)
 
     # If found, select the geometries
     geometries = gdf.iloc[found]
@@ -202,7 +177,7 @@ def _rasterize_chunk(
             merge_alg=merge_alg,
         )
     # Return the burned in values
-    return xr.DataArray(burned, coords=chunk.coords, dims=chunk.dims)
+    return burned
 
 
 def _rasterize_lazy(
@@ -236,30 +211,85 @@ def _rasterize_lazy(
     # Build the spatial index once
     _ = geom.sindex
 
+    # Some raster metadata
+    dtype = da_like.dtype
+    gtf = da_like.raster.transform
+    nodata = da_like.raster.nodata
+
     # Sort the dim indices
-    yi = da_like.dims.index(da_like.raster.y_dim)
-    xi = da_like.dims.index(da_like.raster.x_dim)
+    ydim = da_like.raster.y_dim
+    xdim = da_like.raster.x_dim
+    yi = da_like.dims.index(ydim)
+    xi = da_like.dims.index(xdim)
     yi = int(yi > xi)
     xi = abs(yi - 1)
-    dims = {da_like.raster.y_dim: yi, da_like.raster.x_dim: xi}
 
-    # Map the blocks
-    da = xr.map_blocks(
-        _rasterize_chunk,
-        da_like,
-        kwargs={
-            "gdf": geom,
-            "column": column,
-            "gtf": da_like.raster.transform,
-            "dims": dims,
-            "dtype": da_like.dtype,
-            "nodata": da_like.raster.nodata,
-            "all_touched": all_touched,
-            "merge_alg": merge_alg,
-        },
-        template=da_like,
+    # Get the chunks
+    y_chunks = da_like.chunksizes[ydim]
+    x_chunks = da_like.chunksizes[xdim]
+
+    # Trackers during iteration
+    _m = 0
+    _n = 0
+    blocks = []
+    row = []
+    shape = [0, 0]
+    x0 = 0
+    y0 = 0
+    # Loop through all chunks
+    for ny, nx in product(y_chunks, x_chunks):
+        # Get the chunk coordinates
+        yvals = da_like[ydim].values[y0 : y0 + ny]
+        xvals = da_like[xdim].values[x0 : x0 + nx]
+
+        # Get the chunks bounds, shape and transform
+        bounds = (
+            xvals.min() - 0.5 * abs(gtf[0]),
+            yvals.min() - 0.5 * abs(gtf[4]),
+            xvals.max() + 0.5 * abs(gtf[0]),
+            yvals.max() + 0.5 * abs(gtf[4]),
+        )
+        shape[yi] = ny
+        shape[xi] = nx
+        transform = Affine(gtf[0], gtf[1], bounds[0], gtf[3], gtf[4], bounds[3])
+
+        # Add the delayed function call on the chunk
+        delayed = dask.delayed(_rasterize_chunk)(
+            geom,
+            column,
+            bounds,
+            tuple(shape),
+            transform,
+            dtype,
+            nodata,
+            all_touched,
+            merge_alg,
+        )
+        # Append the call to the row
+        row.append(dar.from_delayed(delayed, shape=tuple(shape), dtype=dtype))
+        x0 += nx
+        _n += 1
+
+        # One row has passed
+        if _n == len(x_chunks):
+            _n = 0
+            blocks.append(row)
+            row = []
+            x0 = 0
+            y0 += y_chunks[_m]
+            _m += 1
+
+    # Create the outgoing data array
+    dask_array = dar.block(blocks)
+    da = xr.DataArray(
+        data=dask_array,
+        coords=da_like.coords,
+        dims=da_like.dims,
+        name=da_like.name,
+        attrs=da_like.attrs,
     )
-    # Return the burned in dataset
+
+    # Return the dataarray
     return da
 
 
@@ -300,6 +330,12 @@ def rasterize(
     method : str, optional
         The method of which to merge values when rasterizing values into the same
         cell, choose between 'add' and 'replace'. By default 'add'.
+    lazy: : bool, optional
+        Whether to lazily rasterize the data with the help op dask. Normally, even
+        with a dask array as data in the dataarray, data is rasterized in memory,
+        which results in a dataarray that will have a numpy array as data instead of
+        a dask array. This option allows for real lazy rasterization. However, it
+        is experimental, use with caution.
 
     Returns
     -------
@@ -330,6 +366,7 @@ def rasterize(
         lazy=True,
         chunks=chunks,
     )
+    da = force_ns(da)
     # Rasterize it
     if not lazy:
         da = da.raster.rasterize(
