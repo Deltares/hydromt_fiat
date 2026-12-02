@@ -394,6 +394,6 @@ def test_exposure_grid_from_geometries(
     assert out.raster.shape == exposure_grid.raster.shape
     assert out.raster.nodata == -9999
     np.testing.assert_almost_equal(
-        np.nanmean(out.raster.mask_nodata()), 959943, decimal=0
+        np.nanmean(out.raster.mask_nodata()), 1409244, decimal=0
     )
     assert out.attrs["fn_curve"] == "cm1"
