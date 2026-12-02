@@ -61,7 +61,7 @@ def hazard_setup(
     name: str = DATA,
     grid_like: xr.Dataset | None = None,
     return_period: float | int | None = None,
-) -> tuple[xr.Dataset, dict[str, Any]]:
+) -> tuple[xr.DataArray, dict[str, Any]]:
     """Read and transform hazard data.
 
     Parameters
@@ -89,6 +89,8 @@ def hazard_setup(
     attrs = {}
     hazard_data.name = name
 
+    # Mask the data's nodata to nan
+    hazard_data = hazard_data.raster.mask_nodata()
     # Check for unit
     conversion = standard_unit(unit)
     hazard_data *= conversion.magnitude

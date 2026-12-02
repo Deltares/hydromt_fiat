@@ -262,6 +262,23 @@ def rotated_grid() -> xr.DataArray:
 
 
 @pytest.fixture
+def sample_grid() -> xr.DataArray:
+    # Cell values increase from 0 to 99, row by row starting at the top left
+    da = xr.DataArray(
+        data=np.arange(100, dtype=float).reshape(10, 10),
+        coords={
+            "y": np.arange(9.5, 0.0, -1),
+            "x": np.arange(0.5, 10.0, 1),
+        },
+        dims=("y", "x"),
+        name="foo",
+    )
+    da.raster.set_crs(4326)
+    da.raster.set_nodata(-9999)
+    return da
+
+
+@pytest.fixture
 def vulnerability_identifiers_dummy() -> pd.DataFrame:
     df = pd.DataFrame(
         {
