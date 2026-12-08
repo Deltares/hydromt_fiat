@@ -100,6 +100,9 @@ WATER__LEVEL = "water_level"
 # Unit database init
 UNIT_REGISTRY: UnitRegistry = UnitRegistry()  # type: ignore[type-arg]
 
+# Other GLOBAL stuff
+BAR_FORMAT = "[{bar:40}] | {percentage:3.0f}% Completed | {elapsed}"
+
 logger = logging.getLogger(f"hydromt.{__name__}")
 
 

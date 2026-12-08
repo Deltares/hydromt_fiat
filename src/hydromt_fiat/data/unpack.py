@@ -1,12 +1,22 @@
 """Small module for unpacking archives."""
 
+import logging
 import tarfile
 import zipfile
+from enum import Enum
 from pathlib import Path
 from tarfile import TarInfo
 from typing import Callable
 
-__all__ = ["untar", "unzip"]
+__all__ = ["detect_archiver", "untar", "unzip"]
+
+MAGIC = {
+    b"7z\xbc\xaf\x27\x1c": ("7z", 0),
+    b"\x75\x73\x74\x61\x72": ("tar", 257),
+    b"PK\x03\x04": ("zip", 0),
+}
+
+logger = logging.getLogger(f"hydromt.{__name__}")
 
 
 def _is_archive(
@@ -87,3 +97,20 @@ def unzip(
     with zipfile.ZipFile(file, mode="r") as archive:
         archive.extractall(path=output_dir)
     return output_dir
+
+
+class Unpackers(Enum):
+    """Simple enumerate for unpackers."""
+
+    tar = untar
+    zip = unzip
+
+
+def detect_archiver(header: bytes) -> Callable[[Path], Path] | None:
+    """Detect whether the file is an archive."""
+    for m, (a, offset) in MAGIC.items():
+        if len(header) < offset + len(m):
+            continue
+        if header[offset:].startswith(m):
+            logger.info(f"Detected {a} archiver")
+            return getattr(Unpackers, a)

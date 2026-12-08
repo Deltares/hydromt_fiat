@@ -122,7 +122,7 @@ with correct hash"
     return flag
 
 
-def download(
+def download_from_s3(
     file: str,
     entry: dict[str, str],
     write_path: Path,
@@ -149,19 +149,19 @@ def download(
 
     logger.info(f"Downloading {file}..")
     # Get and write the as a stream from the bucket
-    respone = CLIENT.get_object(
+    response = CLIENT.get_object(
         BUCKET,
         Path(entry[PATH], entry[VERSION], file).as_posix(),
     )
     logger.info(f"Writing file to '{write_path.as_posix()}'")
     # Read chunks of the data and write those chunks
     with open(write_path, "wb") as writer:
-        for chunk in respone.stream(50 * 1024**2):
+        for chunk in response.stream(50 * 1024**2):
             writer.write(chunk)
 
     # Close off
-    respone.close()
-    respone.release_conn()
+    response.close()
+    response.release_conn()
 
 
 def fetch_data(
@@ -221,7 +221,7 @@ def fetch_data(
     ):
         logger.info("File not locally cached, trying to download")
         # If not, download
-        download(
+        download_from_s3(
             file=file,
             entry=entry,
             write_path=write_path,

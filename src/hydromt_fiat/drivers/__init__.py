@@ -1,7 +1,8 @@
 """Custom HydroMT drivers."""
 
-from .osm_driver import OSMDriver
+from .osm import OSMDriver
+from .quadkey import QuadkeyVectorDriver
 
-__all__ = ["OSMDriver"]
+__all__ = ["OSMDriver", "QuadkeyVectorDriver"]
 
-__hydromt_eps__ = ["OSMDriver"]
+__hydromt_eps__ = ["OSMDriver", "QuadkeyVectorDriver"]
