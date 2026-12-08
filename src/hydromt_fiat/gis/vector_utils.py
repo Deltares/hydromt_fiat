@@ -73,4 +73,4 @@ def quadkeys_from_mask(mask: gpd.GeoDataFrame, level: int = 6) -> list[str]:
         if len(found) != 0 and mask.geometry.iloc[found].intersects(tile).any():
             qks.append(str(qk))
 
-        return qks
+    return qks

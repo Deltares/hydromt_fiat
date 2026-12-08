@@ -15,12 +15,10 @@ from tqdm import tqdm
 from hydromt_fiat.utils import BAR_FORMAT
 
 MAGIC = {
-    b"7z\xbc\xaf\x27\x1c": "7z",
     b"BZh": "bzip2",
     b"\x1f\x8b": "gzip",
     b"\x04\x22\x4d\x18": "lz4",
     b"\xfd7zXZ\x00": "xz",
-    b"PK\x03\x04": "zip",
     b"\x28\xb5\x2f\xfd": "zstd",
 }
 
@@ -53,10 +51,12 @@ class Decompressor(Protocol):
         ...
 
 
-def detect_compressor(header: bytes) -> tuple[Decompressor, dict[str, Any]] | None:
+def detect_compressor(
+    header: bytes,
+) -> tuple[Decompressor, dict[str, Any]] | tuple[None, dict[str, Any]]:
     """Detect compression."""
     if len(header) < 8:
-        raise ValueError("")
+        raise ValueError("Header smaller than 8 bytes")
     for b, c in MAGIC.items():
         if header.startswith(b):
             logger.info(f"Detected {c} compression")
@@ -64,9 +64,10 @@ def detect_compressor(header: bytes) -> tuple[Decompressor, dict[str, Any]] | No
                 getattr(Decompressors, c).value,
                 getattr(DecompressorsKwargs, c).value,
             )
+    return None, {}
 
 
-def decompress_file(file: Path, decompressor: Decompressor, out_file: Path) -> Path:
+def decompress_file(file: Path, decompressor: Decompressor, out_file: Path) -> None:
     """Decompress data."""
     # Get the size of the compressed data
     size = file.stat().st_size

@@ -5,7 +5,7 @@ from typing import Callable
 
 import fsspec
 
-from hydromt_fiat.data.compress import detect_compressor
+from hydromt_fiat.data.compress import Decompressor, detect_compressor
 from hydromt_fiat.data.unpack import detect_archiver
 
 
@@ -18,7 +18,7 @@ def get_fileheader(uri: Path | str):
     return header
 
 
-def sniff(header: bytes) -> tuple[Callable | None, Callable | None]:
+def sniff(header: bytes) -> tuple[Decompressor | None, Callable | None]:
     """Sniff a file to see whether it's compressed and/ or an archive.
 
     Parameters
@@ -33,6 +33,7 @@ def sniff(header: bytes) -> tuple[Callable | None, Callable | None]:
     """
     decompressor, dkwargs = detect_compressor(header)
     if decompressor is not None:
-        data = decompressor(**dkwargs).decompress(header)
-    unpacker = detect_archiver(data)
-    return decompressor(**dkwargs), unpacker
+        header = decompressor(**dkwargs).decompress(header)
+        decompressor = decompressor(**dkwargs)
+    unpacker = detect_archiver(header)
+    return decompressor, unpacker
