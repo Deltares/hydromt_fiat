@@ -336,6 +336,30 @@ def test_geom_component_sample_method(
     )
 
 
+def test_geom_component_sample_select(
+    model_with_region: FIATModel,
+    exposure_vector_clipped: gpd.GeoDataFrame,
+):
+    # Set up the component
+    component = GeomsComponent(model=model_with_region)
+
+    # Set data like a dummy
+    component._data = {"foo": exposure_vector_clipped}
+
+    # Call the sample method with a selection
+    component.sample(
+        geom_name="foo",
+        grid_fname="flood_event",
+        column_name="depth",
+        select="object_type == 'industrial'",
+    )
+    # Assert the state after, only the selected geometries are sampled
+    selected = component.data["foo"]["object_type"] == "industrial"
+    assert selected.sum() == 4
+    assert component.data["foo"].loc[selected, "depth"].notna().all()
+    assert component.data["foo"].loc[~selected, "depth"].isna().all()
+
+
 def test_geom_component_sample_errors(
     model_with_region: FIATModel,
 ):

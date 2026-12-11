@@ -80,7 +80,7 @@ def test_process_table(
         table=exposure_cost_table,
         column_name=VALUE,
         index_name=COST__TYPE,
-        **{"country": "World"},
+        select="country == 'World'",
     )
 
     # Assert the content
@@ -107,14 +107,14 @@ def test_process_table_dict(exposure_cost_dict: dict[str, float]):
 def test_process_table_errors(
     exposure_cost_table: pd.DataFrame,
 ):
-    # Select kwargs leave no data
+    # Selection query leaves no data
     with pytest.raises(
         ValueError,
-        match=r"Select kwargs \(\{'country': 'Foo'\}\) resulted in no remaining",
+        match=r"Selection query \(country == 'Foo'\) resulted in no remaining",
     ):
         _ = process_table(
             table=exposure_cost_table,
             column_name=VALUE,
             index_name=COST__TYPE,
-            country="Foo",
+            select="country == 'Foo'",
         )

@@ -78,7 +78,7 @@ def process_table(
         return table
 
     # Create a query from the kwargs
-    if len(select) is not None:
+    if select is not None:
         table = table.query(select)
         # Check if the resulting DataFrame is empty after selection
         if len(table) == 0:

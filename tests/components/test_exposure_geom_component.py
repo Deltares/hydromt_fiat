@@ -411,7 +411,7 @@ def test_exposure_geom_component_create_max(
         impact_type="damage",
         vulnerability_name=DEFAULT,
         exposure_cost_table_fname="jrc_damage",
-        country="World",
+        select="country == 'World'",
     )
 
     # Assert that the data is there
@@ -440,7 +440,7 @@ def test_exposure_geom_component_create_max_from_dict(
         impact_type="damage",
         vulnerability_name=DEFAULT,
         exposure_cost_table=exposure_cost_dict,
-        country="World",
+        select="country == 'World'",
     )
 
     # Assert that the data is there
@@ -470,7 +470,7 @@ def test_exposure_geom_component_create_max_link(
         vulnerability_name=DEFAULT,
         exposure_cost_table_fname="jrc_damage",
         exposure_cost_link_fname=exposure_cost_link_path,
-        country="World",
+        select="country == 'World'",
     )
 
     # Assert that the data is there
@@ -494,7 +494,7 @@ def test_exposure_geom_component_create_max_name(
         impact_type="damage",
         vulnerability_name="custom",
         exposure_cost_table_fname="jrc_damage",
-        country="World",
+        select="country == 'World'",
     )
 
     # Assert that the data is there

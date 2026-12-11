@@ -658,7 +658,7 @@ def test_exposure_grid_component_create_from_geom(
         column="max_damage_structure",
         curve="commercial_structure",
         name="commercial_structure",
-        **{"object_type": "commercial"},
+        select="object_type == 'commercial'",
     )
 
     # Assert the outout
@@ -682,7 +682,7 @@ def test_exposure_grid_component_create_from_geom_name(
         curve="commercial_structure",
         name="commercial_structure",
         vulnerability_name="custom",
-        **{"object_type": "commercial"},
+        select="object_type == 'commercial'",
     )
 
     # Assert the outout
