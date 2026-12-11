@@ -77,6 +77,7 @@ def sample_grid_to_geom(
     column_name: str,
     method: str,
     all_touched: bool = True,
+    fill_value: float | int = 0,
     select: str | None = None,
 ) -> gpd.GeoDataFrame:
     """Sample grid data to geometries.
@@ -97,6 +98,11 @@ def sample_grid_to_geom(
         Whether to use all cells touched by the geometry when calculating the zonal
         statistics. This is only applicable when the goemetry data is not point data
         and method is not set 'point'. By default True.
+    fill_value : float | int, optiona
+        The fill value for all entries that were not selected by `select`.
+        By default 0.
+    select : str, optional
+        Query to select entries to sample the grid data to. By default None.
 
     Returns
     -------
@@ -131,6 +137,8 @@ def sample_grid_to_geom(
 
     # Add data as a column
     geom_data.loc[:, column_name] = values
+    # Fill no data values
+    geom_data.loc[:, column_name] = geom_data[column_name].fillna(fill_value)
 
     # Return the data
     return geom_data

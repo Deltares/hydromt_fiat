@@ -244,8 +244,9 @@ i.e. a GeoDataFrame or run the appropriate `create` method with '{name}' as inpu
         column_name: str,
         method: str = "point",
         all_touched: bool = True,
-        read_kwargs: dict | None = None,
+        fill_value: float | int = 0,
         select: str | None = None,
+        read_kwargs: dict | None = None,
     ) -> None:
         """Sample grid data to geometry data.
 
@@ -266,13 +267,16 @@ i.e. a GeoDataFrame or run the appropriate `create` method with '{name}' as inpu
             Whether to use all cells touched by the geometry when calculating the zonal
             statistics. This is only applicable when the goemetry data is not point data
             and method is not set 'point'. By default True.
+        fill_value : float | int, optional
+            The fill value for all entries that were not selected by `select`.
+            By default 0.
+        select : str, optional
+            Query to select for which entries of the geometry data to sample the grid
+            data for. By default None.
         read_kwargs : dict, optional
             Optional keyword arguments for reading the `grid_fname` data. These
             arguments are passed to the HydroMT
             :py:meth:`~hydromt.DataCatalog.get_rasterdataset` method. By default None.
-        select : str, optional
-            Query to select for which entries of the geometry data to sample the grid
-            data for. By default None.
         """
         # Assert the presence of the data
         self._assert_entry(geom_name)

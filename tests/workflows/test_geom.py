@@ -34,7 +34,7 @@ def test_sample_grid_to_geom_all_touched(
         all_touched=False,
     )
     # Assert the output, no cell centers within the polygon
-    assert np.isnan(out["bar"].values).all()
+    assert all(out["bar"].values == 0)
 
 
 def test_sample_grid_to_geom_centroid(
@@ -131,7 +131,7 @@ def test_sample_grid_to_geom_select(
         select="type == 'foo'",
     )
     # Assert the output, only the selected geometries are sampled
-    np.testing.assert_array_equal(out["bar"].values, [11, np.nan, 55])
+    np.testing.assert_array_equal(out["bar"].values, [11, 0, 55])
 
     # Call the function with a selection and the distribute method
     out = sample_grid_to_geom(
@@ -142,7 +142,7 @@ def test_sample_grid_to_geom_select(
         select="type == 'foo'",
     )
     # Assert the output, only the selected geometries are sampled
-    assert np.isnan(out["bar"].values[1])
+    assert out["bar"].values[1] == 0
     np.testing.assert_allclose(out["bar"].values[[0, 2]], [22, 198], rtol=1e-2)
 
 

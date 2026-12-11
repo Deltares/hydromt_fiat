@@ -357,7 +357,6 @@ def test_geom_component_sample_select(
     selected = component.data["foo"]["object_type"] == "industrial"
     assert selected.sum() == 4
     assert component.data["foo"].loc[selected, "depth"].notna().all()
-    assert component.data["foo"].loc[~selected, "depth"].isna().all()
 
 
 def test_geom_component_sample_errors(
