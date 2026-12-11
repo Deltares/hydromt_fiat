@@ -245,6 +245,7 @@ i.e. a GeoDataFrame or run the appropriate `create` method with '{name}' as inpu
         method: str = "point",
         all_touched: bool = True,
         read_kwargs: dict | None = None,
+        select: str | None = None,
     ) -> None:
         """Sample grid data to geometry data.
 
@@ -269,7 +270,9 @@ i.e. a GeoDataFrame or run the appropriate `create` method with '{name}' as inpu
             Optional keyword arguments for reading the `grid_fname` data. These
             arguments are passed to the HydroMT
             :py:meth:`~hydromt.DataCatalog.get_rasterdataset` method. By default None.
-
+        select : str, optional
+            Query to select for which entries of the geometry data to sample the grid
+            data for. By default None.
         """
         # Assert the presence of the data
         self._assert_entry(geom_name)
@@ -288,6 +291,7 @@ i.e. a GeoDataFrame or run the appropriate `create` method with '{name}' as inpu
             column_name=column_name,
             method=method,
             all_touched=all_touched,
+            select=select,
         )
 
         # Set the data

@@ -4,7 +4,7 @@ import geopandas as gpd
 import pandas as pd
 import xarray as xr
 
-from hydromt_fiat.utils import INDEX, VALUE, create_query
+from hydromt_fiat.utils import INDEX, VALUE
 
 
 def ensure_dataset(
@@ -41,7 +41,7 @@ def process_table(
     column_name: str = VALUE,
     index_name: str = INDEX,
     transpose: bool = True,
-    **select,
+    select: str | None = None,
 ) -> pd.DataFrame:
     """Process the exposure cost table data.
 
@@ -61,8 +61,8 @@ def process_table(
     transpose : bool, optional
         Whether or not to transpose the table. Handy in some situations not so much in
         others. By default True.
-    **select : dict, optional
-        Keyword arguments to filter the table.
+    select : str, optional
+        Selection query to filter the table. By default None.
 
     Returns
     -------
@@ -78,12 +78,13 @@ def process_table(
         return table
 
     # Create a query from the kwargs
-    if len(select) != 0:
-        query = create_query(**select)
-        table = table.query(query)
+    if len(select) is not None:
+        table = table.query(select)
         # Check if the resulting DataFrame is empty after selection
         if len(table) == 0:
-            raise ValueError(f"Select kwargs ({select}) resulted in no remaining data")
+            raise ValueError(
+                f"Selection query ({select}) resulted in no remaining data",
+            )
         # Transpose the cost table, rename index to object_type to easily merge
         # This is not the object type, but the specific max costs of that element.
         if transpose:

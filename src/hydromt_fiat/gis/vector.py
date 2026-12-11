@@ -3,6 +3,7 @@
 import math
 
 import geopandas as gpd
+import pandas as pd
 import xarray as xr
 from hydromt.gis import full_from_transform, utm_crs
 from pyproj.crs import CRS
@@ -59,24 +60,36 @@ def create_square_vector_grid(
 
 
 def spatial_dimensions(
-    exposure_data: gpd.GeoDataFrame,
-):
+    geom_data: gpd.GeoDataFrame,
+) -> pd.Series:
+    """Get the spatial dimensions of the geometries.
+
+    Parameters
+    ----------
+    geom_data : gpd.GeoDataFrame
+        The geometry data.
+
+    Returns
+    -------
+    pd.Series
+        Series covering the dimensions.
+    """
     # Ensure the geometry is a non geographic CRS
-    if exposure_data.crs is not None and exposure_data.crs.is_geographic:
-        crs = utm_crs(exposure_data.total_bounds)
-        exposure_data.to_crs(crs, inplace=True)
+    if geom_data.crs is not None and geom_data.crs.is_geographic:
+        crs = utm_crs(geom_data.total_bounds)
+        geom_data.to_crs(crs, inplace=True)
 
     # Get the geometry type
-    geom_type = get_geometry_type(exposure_data)
+    geom_type = get_geometry_type(geom_data)
 
     # Return the appropriate spatial dimension based on the geometry type
     match geom_type:
         case 0:
             raise ValueError("Point geometries do not have a spatial dimension")
         case 1:
-            return exposure_data.length
+            return geom_data.length
         case 2:
-            return exposure_data.area
+            return geom_data.area
 
 
 def vectorize(

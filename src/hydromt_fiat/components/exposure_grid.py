@@ -367,7 +367,7 @@ class ExposureGridComponent(GridComponent):
         default: float | int = 100,
         unit: str = "m**2",
         read_kwargs: dict[str, Any] | None = None,
-        **select,
+        select: str | None = None,
     ) -> None:
         """Create linked values to the categorized gridded exposure data.
 
@@ -420,9 +420,9 @@ class ExposureGridComponent(GridComponent):
             Optional keyword arguments for reading the `exposure_table_fname` data.
             These arguments are passed to the HydroMT
             :py:meth:`~hydromt.DataCatalog.get_dataframe` method. By default None.
-        **select : dict
-            Keyword arguments used to select data from the exposure category values
-            table.
+        select : str, optional
+            Query used to select data from the exposure category values
+            table. By default None.
         """
         self.model._assert_model_type(GRID)
         logger.info("Creating category values for tabled based exposure grid")
@@ -448,7 +448,7 @@ class ExposureGridComponent(GridComponent):
                 table=exposure_table,
                 column_name=VALUE,
                 index_name=index_name or exposure_name,
-                **select,
+                select=select,
             )
 
         # Call the workflow function
@@ -478,7 +478,7 @@ class ExposureGridComponent(GridComponent):
         name: str | None = None,
         method: str = "add",
         read_kwargs: dict[str, Any] | None = None,
-        **select,
+        select: str | None = None,
     ) -> None:
         """Create exposure grid data from geometry data.
 
@@ -506,9 +506,10 @@ class ExposureGridComponent(GridComponent):
             Optional keyword arguments for reading the `exposure_fname` data.
             These arguments are passed to the HydroMT
             :py:meth:`~hydromt.DataCatalog.get_geodataframe` method. By default None.
-        **select : dict
-            Keyword arguments used to select data from the exposure geometry data.
-            E.g. for 'occupancy_type' one can select 'residential'.
+        select : str, optional
+            Query used to select data from the exposure geometry data.
+            E.g. for 'occupancy_type' one can select 'residential' by providing the
+            query "occupancy_type == 'residential'". By default None.
         """
         self.model._assert_model_type(GRID)
 
@@ -535,7 +536,7 @@ either use `create_grid` to create purely the grid definition or other create me
         exposure_data = workflows.process_table(
             table=exposure_data,
             transpose=False,
-            **select,
+            select=select,
         )
 
         # Call the workflows function

@@ -25,8 +25,8 @@ def max_value(
     exposure_cost_table: pd.DataFrame,
     impact_type: str,
     vulnerability: pd.DataFrame,
-    per_unit: bool = True,
     exposure_cost_link: pd.DataFrame | None = None,
+    per_unit: bool = True,
 ) -> gpd.GeoDataFrame:
     """Determine maximum monetary damage per object.
 
@@ -51,9 +51,6 @@ def max_value(
         Whether or not the value provided in the cost table are per unit length or per
         unit area. Therefore, if True, the values are multiplied by either the length
         or area of the features. By default True.
-    **select : dict, optional
-        Keyword arguments to select data from the cost table.
-        The key corresponds to the column and the value to value in that column.
 
     Returns
     -------
