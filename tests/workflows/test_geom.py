@@ -89,6 +89,63 @@ def test_sample_grid_to_geom_distribute(
     np.testing.assert_allclose(out["bar"].values[:2].sum(), 22, rtol=1e-6)
 
 
+def test_sample_grid_to_geom_distribute_line(
+    sample_grid: xr.DataArray,
+):
+    # Setup line geometries, both have a length of 1 within the cell with value 11
+    gdf = gpd.GeoDataFrame(
+        geometry=[
+            sg.LineString([(0.0, 8.5), (2.0, 8.5)]),
+            sg.LineString([(1.0, 8.5), (2.0, 8.5)]),
+        ],
+        crs=4326,
+    )
+
+    # Call the function
+    out = sample_grid_to_geom(
+        geom_data=gdf,
+        grid_data=sample_grid,
+        column_name="bar",
+        method="distribute",
+    )
+
+    # Assert the output, the cell values are shared based on the overlapping length
+    np.testing.assert_allclose(out["bar"].values, [15.5, 5.5], rtol=1e-2)
+
+
+def test_sample_grid_to_geom_distribute_point(
+    sample_grid: xr.DataArray,
+    caplog: pytest.LogCaptureFixture,
+):
+    # Setup point geometries, the first two share a cell, the fourth is outside of
+    # the grid and the last one is in a nodata cell
+    gdf = gpd.GeoDataFrame(
+        geometry=[
+            sg.Point(1.2, 8.2),
+            sg.Point(1.8, 8.8),
+            sg.MultiPoint([(2.5, 7.5), (3.5, 7.5)]),
+            sg.Point(20.5, 20.5),
+            sg.Point(9.5, 0.5),
+        ],
+        crs=4326,
+    )
+    # Set the cell of the last point to nodata
+    sample_grid[-1, -1] = sample_grid.raster.nodata
+
+    # Call the function
+    out = sample_grid_to_geom(
+        geom_data=gdf,
+        grid_data=sample_grid,
+        column_name="bar",
+        method="distribute",
+    )
+
+    # Assert the output, the cell value (11) is shared by the first two points
+    np.testing.assert_array_equal(out["bar"].values, [5.5, 5.5, 45, 0, 0])
+    # Only the point outside of the grid is filled, the nodata cell contributes nothing
+    assert "1 features have no sampled value in 'bar'" in caplog.text
+
+
 def test_sample_grid_to_geom_point(
     sample_grid: xr.DataArray,
 ):

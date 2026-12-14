@@ -336,6 +336,30 @@ def test_geom_component_sample_method(
     )
 
 
+def test_geom_component_sample_fill_value(
+    model_with_region: FIATModel,
+    exposure_vector_clipped: gpd.GeoDataFrame,
+):
+    # Set up the component
+    component = GeomsComponent(model=model_with_region)
+
+    # Set data like a dummy
+    component._data = {"foo": exposure_vector_clipped}
+
+    # Call the sample method with a selection and a fill value
+    component.sample(
+        geom_name="foo",
+        grid_fname="flood_event",
+        column_name="depth",
+        select="object_type == 'industrial'",
+        fill_value=-1,
+    )
+    # Assert the state after, the not selected geometries are filled
+    selected = component.data["foo"]["object_type"] == "industrial"
+    assert (component.data["foo"].loc[~selected, "depth"] == -1).all()
+    assert (component.data["foo"].loc[selected, "depth"] != -1).all()
+
+
 def test_geom_component_sample_select(
     model_with_region: FIATModel,
     exposure_vector_clipped: gpd.GeoDataFrame,

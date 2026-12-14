@@ -14,7 +14,9 @@ def test_max_value(
     exposure_vector_clipped_for_damamge: gpd.GeoDataFrame,
     exposure_cost_table_processed: pd.DataFrame,
     vulnerability_identifiers_df: pd.DataFrame,
+    caplog: pytest.LogCaptureFixture,
 ):
+    caplog.set_level(logging.WARNING)
     # Assert that maximum damage is not already in the dataset
     assert f"{MAX}_{DAMAGE}_structure" not in exposure_vector_clipped_for_damamge
 
@@ -25,6 +27,9 @@ def test_max_value(
         impact_type=DAMAGE,
         vulnerability=vulnerability_identifiers_df,
     )
+
+    # Assert the logging, no link table so the object types are used
+    assert "No cost link table provided" in caplog.text
 
     # Assert the content
     assert f"{MAX}_{DAMAGE}_structure" in exposure_vector

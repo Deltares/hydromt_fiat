@@ -1,3 +1,5 @@
+import logging
+
 import pandas as pd
 import pytest
 import xarray as xr
@@ -74,7 +76,9 @@ def test_ensure_dataset_errors(
 
 def test_process_table(
     exposure_cost_table: pd.DataFrame,
+    caplog: pytest.LogCaptureFixture,
 ):
+    caplog.set_level(logging.INFO)
     # Call the function
     cost_table = process_table(
         table=exposure_cost_table,
@@ -82,6 +86,9 @@ def test_process_table(
         index_name=COST__TYPE,
         select="country == 'World'",
     )
+
+    # Assert the logging
+    assert "Selection query 'country == 'World'' kept 1 of" in caplog.text
 
     # Assert the content
     assert isinstance(cost_table, pd.DataFrame)
