@@ -197,6 +197,7 @@ class ConfigComponent(ModelComponent):
     @hydromt_step
     def clear(self) -> None:
         """Clear the config data."""
+        logger.debug(f"Clearing the data of {self.__class__.__name__}")
         self._data = SETTINGS_DICT[self.type]()
 
     @hydromt_step
@@ -208,6 +209,7 @@ class ConfigComponent(ModelComponent):
         settings : dict[str, Any]
             Settings to up update the configuration with.
         """
+        logger.info(f"Updating the configuration with: {list(settings)}")
         self._data = self.data.model_validate(
             {**self.data.to_dict(context=self.context), **settings},
             context=self.context,

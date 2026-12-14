@@ -191,6 +191,7 @@ class GridComponent(SpatialModelComponent):
     @hydromt_step
     def clear(self) -> None:
         """Clear the gridded data."""
+        logger.debug(f"Clearing the data of {self.__class__.__name__}")
         self._data = None
         self._data_attrs = None
         self._initialize(skip_read=True)
@@ -221,6 +222,7 @@ class GridComponent(SpatialModelComponent):
         """
         # Check the spatial component
         if not check_spatial(self.data):
+            logger.debug(f"No spatial data in {self.__class__.__name__}, skip clipping")
             return None
 
         logger.info(f"Clipping data of {self.__class__.__name__}")
@@ -269,11 +271,13 @@ only resolution set"
 
         # Get the origin
         if res is not None:
+            logger.info(f"Creating grid coordinates from the region at res {res}")
             xo, yno, xno, yo = self.model.region.total_bounds
             # Create the coordinates
             ycoords = np.arange(yo - 0.5 * res, yno - 0.5 * res, -res)
             xcoords = np.arange(xo + 0.5 * res, xno + 0.5 * res, res)
         elif ds_like is not None:
+            logger.info("Creating grid coordinates from the reference data")
             # Get the coordinates
             ycoords = ds_like[ds_like.raster.y_dim].values
             xcoords = ds_like[ds_like.raster.x_dim].values
@@ -281,6 +285,9 @@ only resolution set"
         # Assign the coordinates
         self._data = self.data.assign_coords(coords={"y": ycoords, "x": xcoords})
         self.data.raster.set_crs(crs)
+        logger.debug(
+            f"Grid created with {len(ycoords)} rows and {len(xcoords)} columns"
+        )
 
     @hydromt_step
     def reproject(
@@ -313,6 +320,7 @@ only resolution set"
 
         # No need for reprojecting if this is the case
         if crs == self.crs:
+            logger.debug(f"Crs of {self.__class__.__name__} already equal, skip")
             return None
 
         logger.info(
@@ -465,6 +473,7 @@ only resolution set"
         # Add name to the content
         attrs[NAME] = name
 
+        logger.debug(f"Setting attributes of '{name}' (update: {update})")
         # Set the data
         if not update or name not in self.data_attrs:
             self.data_attrs[name] = self._variable.model_validate(attrs)
@@ -493,5 +502,6 @@ only resolution set"
         # Assert presence of the variable
         self._assert_entry(name)
 
+        logger.info(f"Updating '{name}' uniformly (mult: {mult}, add: {add})")
         # Update the value
         self.data[name].values = (self.data[name].values * mult) + add

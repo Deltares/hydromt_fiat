@@ -19,6 +19,7 @@ CURVE = "curve"
 DAMAGE = "damage"
 DATA = "data"
 DEFAULT = "default"
+DISTRIBUTE = "distribute"
 DURATION = "duration"
 EVENT = "event"
 EXPOSURE = "exposure"
@@ -100,6 +101,9 @@ WATER__LEVEL = "water_level"
 # Unit database init
 UNIT_REGISTRY: UnitRegistry = UnitRegistry()  # type: ignore[type-arg]
 
+# Other GLOBAL stuff
+BAR_FORMAT = "[{bar:40}] | {percentage:3.0f}% Completed | {elapsed}"
+
 logger = logging.getLogger(f"hydromt.{__name__}")
 
 
@@ -125,6 +129,7 @@ def create_query(**kwargs) -> str:
             item = f"'{item}'"
         sub_queries.append(f"{key} == {str(item)}")
     query = " and ".join(sub_queries)
+    logger.debug(f"Generated query: '{query}'")
     return query
 
 

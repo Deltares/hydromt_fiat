@@ -217,6 +217,7 @@ def write_grid(
     data.attrs.update({AREA__SQM: cell_size(data)})
     # Write according to the extension
     ext = write_path.suffix
+    logger.debug(f"Writing '{ext}' grid (compress: {compress})")
     match ext:
         case ".nc":
             _write_nc(

@@ -9,6 +9,7 @@ from hydromt.model import Model
 from hydromt.model.components.spatial import SpatialModelComponent
 from pyproj.crs import CRS
 
+from hydromt_fiat.gis.utils import crs_representation
 from hydromt_fiat.readers import read_geoms
 from hydromt_fiat.utils import REGION
 from hydromt_fiat.writers import write_geoms
@@ -187,8 +188,10 @@ class RegionComponent(SpatialModelComponent):
 
         # Check for equal crs
         if self.data is None or crs == self.crs:
+            logger.debug("No region data or crs already equal, skip reprojecting")
             return None
 
+        logger.info(f"Reprojecting the model region to {crs_representation(crs)}")
         # Reproject
         data = self.data.to_crs(crs)
 
@@ -226,6 +229,7 @@ class RegionComponent(SpatialModelComponent):
         # Verify if a geom is set to model crs and if not sets geom to model crs
         model_crs = self.crs
         if model_crs and model_crs != data.crs:
+            logger.debug(f"Reprojecting region data to {crs_representation(model_crs)}")
             data.to_crs(model_crs, inplace=True)
 
         # Get rid of columns that aren't geometry
@@ -234,6 +238,7 @@ class RegionComponent(SpatialModelComponent):
         # Make a union with the current region geodataframe
         cur = self.data
         if cur is not None and not data.equals(cur) and not replace:
+            logger.info("Creating a union of the new and existing region")
             data = data.union(cur)
 
         self._data = data

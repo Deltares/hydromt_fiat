@@ -10,7 +10,7 @@ from hydromt_fiat.data.get import (
     CLIENT,
     assert_remote_hash,
     check_local_hash,
-    download,
+    download_from_s3,
     get_entry,
     get_registry,
 )
@@ -136,14 +136,14 @@ def test_check_local_hash_not_exist(tmp_path: Path):
 
 
 @check_connection(error=False)
-def test_download(
+def test_download_from_s3(
     tmp_path: Path,
     registry: dict[str, dict[str, str]],
 ):
     file = "global-data.tar.gz"
     p = Path(tmp_path, file)
     # Call the function
-    download(
+    download_from_s3(
         file=file,
         entry=registry[file],
         write_path=p,

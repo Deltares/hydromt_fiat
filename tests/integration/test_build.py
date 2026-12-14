@@ -47,7 +47,7 @@ def test_build_model_geom(
         method=FLOOD_LEVEL,
         hazard_type="water_level",
         vulnerability_link_fname="jrc_curves_link",
-        continent="europe",
+        select="continent == 'europe'",
     )
 
     # Add an hazard layer
@@ -75,7 +75,7 @@ def test_build_model_geom(
         impact_type=DAMAGE,
         vulnerability_name="jrc_curves",
         exposure_cost_table_fname="jrc_damage",
-        country="Netherlands",  # Select the correct row from the data
+        select="country == 'Netherlands'",  # Select the correct row from the data
     )
     # Needed for flood calculations
     model.exposure_geoms.update_column(
@@ -136,7 +136,7 @@ def test_build_model_grid(
         method=FLOOD_LEVEL,
         hazard_type="water_level",
         vulnerability_link_fname="jrc_curves_link",
-        continent="europe",
+        select="continent == 'europe'",
     )
 
     # Add an hazard layer

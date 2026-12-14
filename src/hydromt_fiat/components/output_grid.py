@@ -163,6 +163,7 @@ class OutputGridComponent(GridComponent):
         # Assert the model entry
         self._assert_entry(name=output_name, spatial=True)
 
+        logger.info(f"Aggregating '{output_name}' to a resolution of {res}")
         # Call the workflow function
         aggregated = workflows.aggregate_grid(
             output_data=self.data[output_name],

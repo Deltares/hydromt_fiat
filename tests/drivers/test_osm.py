@@ -11,8 +11,8 @@ from hydromt.data_catalog.sources import GeoDataFrameSource
 from osmnx._errors import InsufficientResponseError
 from pytest_mock import MockerFixture
 
-from hydromt_fiat.drivers import OSMDriver, osm_driver
-from hydromt_fiat.drivers.osm_driver import osm_request
+from hydromt_fiat.drivers import OSMDriver, osm
+from hydromt_fiat.drivers.osm import osm_request
 from tests.conftest import CACHE_DIR
 
 ox.settings.cache_folder = CACHE_DIR / "osmnx"
@@ -91,7 +91,7 @@ def test_osm_reqeust_empty(
     tags = {"building": True}
     caplog.set_level(logging.WARNING)
     mocker.patch(
-        "hydromt_fiat.drivers.osm_driver.ox.features.features_from_polygon",
+        "hydromt_fiat.drivers.osm.ox.features.features_from_polygon",
         returns=gpd.GeoDataFrame(),
     )
     osm_data = osm_request(build_region.geometry[0], tags=tags, geom_type=geom_type)
@@ -125,7 +125,7 @@ def test_osm_driver_read(
     osm_data_path: Path,
 ):
     driver = OSMDriver()
-    mock_method = mocker.patch.object(osm_driver, "osm_request")
+    mock_method = mocker.patch.object(osm, "osm_request")
     driver.read(uris=["building"], mask=build_region)
     mock_method.assert_called_with(
         polygon=build_region.geometry[0], tags={"building": True}, geom_type=None

@@ -1,16 +1,21 @@
 """Vector functionality."""
 
+import logging
 import math
 
 import geopandas as gpd
+import pandas as pd
 import xarray as xr
 from hydromt.gis import full_from_transform, utm_crs
 from pyproj.crs import CRS
 
+from hydromt_fiat.gis.utils import crs_representation
 from hydromt_fiat.gis.vector_utils import get_geometry_type
 from hydromt_fiat.utils import SQUARE__ID, standard_unit
 
 __all__ = ["create_square_vector_grid"]
+
+logger = logging.getLogger(f"hydromt.{__name__}")
 
 
 def create_square_vector_grid(
@@ -53,30 +58,47 @@ def create_square_vector_grid(
         crs=crs,
     ).raster.vector_grid()
     vg[SQUARE__ID] = range(len(vg))
+    logger.debug(f"Created a vector grid of {len(vg)} cells with a {res} m resolution")
 
     # Return the vector grid
     return vg
 
 
 def spatial_dimensions(
-    exposure_data: gpd.GeoDataFrame,
-):
+    geom_data: gpd.GeoDataFrame,
+) -> pd.Series:
+    """Get the spatial dimensions of the geometries.
+
+    Parameters
+    ----------
+    geom_data : gpd.GeoDataFrame
+        The geometry data.
+
+    Returns
+    -------
+    pd.Series
+        Series covering the dimensions.
+    """
     # Ensure the geometry is a non geographic CRS
-    if exposure_data.crs is not None and exposure_data.crs.is_geographic:
-        crs = utm_crs(exposure_data.total_bounds)
-        exposure_data.to_crs(crs, inplace=True)
+    if geom_data.crs is not None and geom_data.crs.is_geographic:
+        crs = utm_crs(geom_data.total_bounds)
+        logger.info(
+            "CRS of data was geographic, reprojecting to projected crs "
+            f"{crs_representation(crs)} for spatial dimensions"
+        )
+        geom_data.to_crs(crs, inplace=True)
 
     # Get the geometry type
-    geom_type = get_geometry_type(exposure_data)
+    geom_type = get_geometry_type(geom_data)
 
     # Return the appropriate spatial dimension based on the geometry type
     match geom_type:
         case 0:
             raise ValueError("Point geometries do not have a spatial dimension")
         case 1:
-            return exposure_data.length
+            return geom_data.length
         case 2:
-            return exposure_data.area
+            return geom_data.area
 
 
 def vectorize(
@@ -111,6 +133,7 @@ def vectorize(
     dist = max((xmax - xmin), (ymax - ymin))
     # Buffer distance is the buffer multiplier multiplied by this distance
     buffer = dist * buffer
+    logger.debug(f"Vectorizing the grid data with a buffer distance of {buffer}")
     area = data
     # Set all nodata values to one, which helps it being vectorized into one polygon
     if uniform:

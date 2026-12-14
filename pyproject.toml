@@ -39,6 +39,7 @@ dependencies = [
     "certifi>=2026.10.23",
     "geopandas",
     "hydromt>=1.4.1",
+    "lz4",
     "minio",
     "numpy",
     "osmnx",
@@ -46,11 +47,13 @@ dependencies = [
     "pint",
     "pydantic",
     "pyproj",
+    "pyquadkey2",
     "rasterio",
     "requests",
     "scipy>=1.14",
     "shapely",
     "tomlkit",
+    "tqdm",
     "xarray",
 ]
 
