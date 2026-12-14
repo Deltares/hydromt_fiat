@@ -273,6 +273,7 @@ use 'set_region' before this method"
 
         # Check if we want to re-setup the exposure data and internal link
         if redo:
+            logger.info(f"Redoing the setup of '{exposure_fname}'")
             self._assert_entry(exposure_fname)
             exposure_fname = self.data[exposure_fname]
 
@@ -284,12 +285,15 @@ use 'set_region' before this method"
             geom=(self.model.region if not redo else None),
             **kwargs,
         )
+        logger.info(f"Read {len(exposure_data)} exposure features for '{name}'")
         exposure_link = None
         if exposure_link_fname is not None:
             exposure_link = self.model.data_catalog.get_dataframe(
                 data_like=exposure_link_fname,
                 **(read_link_kwargs or {}),
             )
+        else:
+            logger.debug("No exposure link data provided")
 
         # Call the workflows function(s) to manipulate the data
         exposure_vector = workflows.exposure_geoms_setup(
@@ -337,6 +341,10 @@ use 'set_region' before this method"
         # Check for data
         self.model._assert_model_type(GEOM)
         self._assert_entry(exposure_name)
+        logger.info(
+            f"Linking '{exposure_name}' to vulnerability '{vulnerability_name}' "
+            f"for impact type(s): {impact_type}"
+        )
         exposure_data = self.data[exposure_name]
 
         # Check for vulnerability
@@ -446,6 +454,7 @@ Either provide a filename or a dictionary/ DataFrame."
             index_name=COST__TYPE,
             select=select,
         )
+        logger.debug(f"Using {len(exposure_cost_table)} cost types from the cost table")
 
         # Get the exposure cost link is not None
         exposure_cost_link = None

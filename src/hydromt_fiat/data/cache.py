@@ -1,11 +1,14 @@
 """Some caching function."""
 
+import logging
 import os
 from pathlib import Path
 
 from hydromt_fiat.data.compress import decompress_file
 from hydromt_fiat.data.request import download
 from hydromt_fiat.data.sniff import get_fileheader, sniff
+
+logger = logging.getLogger(f"hydromt.{__name__}")
 
 
 def cacheit(
@@ -38,9 +41,11 @@ def cacheit(
 
     # Return if the file is there.
     if out_file.is_file():
+        logger.info(f"Using the cached file '{out_file.as_posix()}'")
         return out_file
 
     # Download the raw file, checks if it's already there as well
+    logger.info(f"Caching '{uri}' in '{Path(cache_dir).as_posix()}'")
     download(url=uri, file=file)
 
     if decompressor is None:

@@ -62,6 +62,7 @@ def untar(
     output_dir = output_dir or file.parent
     output_dir.mkdir(parents=True, exist_ok=True)
     # Untar it
+    logger.debug(f"Extracting '{file.name}' to '{output_dir.as_posix()}'")
     with tarfile.open(file) as archive:
         archive.extractall(path=output_dir, filter=(filter or _dummy_filter))
     return output_dir
@@ -94,6 +95,7 @@ def unzip(
     output_dir = output_dir or file.parent
     output_dir.mkdir(parents=True, exist_ok=True)
     # Untar it
+    logger.debug(f"Extracting '{file.name}' to '{output_dir.as_posix()}'")
     with zipfile.ZipFile(file, mode="r") as archive:
         archive.extractall(path=output_dir)
     return output_dir

@@ -158,7 +158,10 @@ widen. Pytest markers: `integration`, `system`, `serial`.
   pydantic and numpy plugins and `disallow_any_generics`.
 - **Imports**: absolute (`from hydromt_fiat.x import y`), isort order; define `__all__` in modules.
 - **Logging**: `logger = logging.getLogger(f"hydromt.{__name__}")`; log user-relevant steps with
-  `logger.info`, skipped/empty cases with `logger.warning`. No `print`.
+  `logger.info`, skipped/empty/replaced/dropped cases with `logger.warning`, intermediate
+  decisions and counts with `logger.debug`. No `print`. Use f-strings, quote names with `'`,
+  sentence case without a trailing period. Put one `info` at the top of each public step;
+  workflows may log but never access model state.
 - **Paths**: `pathlib.Path`; use `.as_posix()` when logging or formatting filenames.
 - **Naming**: `snake_case` functions, `PascalCase` classes; constants in `utils.py` are
   `UPPER_CASE` (double underscore in the name = `_`-joined string, e.g. `COST__TYPE = "cost_type"`).

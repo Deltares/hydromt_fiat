@@ -119,6 +119,7 @@ def read_grid(
     _ = kwargs.pop("mask_and_scale", None)
     # Read according to the extension
     ext = read_path.suffix
+    logger.debug(f"Reading '{ext}' grid (mask: {mask})")
     match ext:
         case ".nc":
             ds = open_nc(

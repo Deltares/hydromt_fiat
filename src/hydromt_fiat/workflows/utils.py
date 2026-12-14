@@ -1,10 +1,14 @@
 """Workflow utilities."""
 
+import logging
+
 import geopandas as gpd
 import pandas as pd
 import xarray as xr
 
 from hydromt_fiat.utils import INDEX, VALUE
+
+logger = logging.getLogger(f"hydromt.{__name__}")
 
 
 def ensure_dataset(
@@ -27,6 +31,7 @@ def ensure_dataset(
     """
     # First check the input and typing
     if isinstance(data, xr.DataArray):
+        logger.debug("Converting the data array to a dataset")
         if data.name is None and name is None:
             raise ValueError("DataArray can't be set without a name")
         data.name = name or data.name
@@ -79,7 +84,11 @@ def process_table(
 
     # Create a query from the kwargs
     if select is not None:
+        n_before = len(table)
         table = table.query(select)
+        logger.info(
+            f"Selection query '{select}' kept {len(table)} of {n_before} entries"
+        )
         # Check if the resulting DataFrame is empty after selection
         if len(table) == 0:
             raise ValueError(

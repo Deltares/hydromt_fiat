@@ -129,6 +129,7 @@ def create_query(**kwargs) -> str:
             item = f"'{item}'"
         sub_queries.append(f"{key} == {str(item)}")
     query = " and ".join(sub_queries)
+    logger.debug(f"Generated query: '{query}'")
     return query
 
 

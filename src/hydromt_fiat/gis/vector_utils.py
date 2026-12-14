@@ -1,10 +1,13 @@
 """Vector utiliy functions."""
 
+import logging
 from itertools import product
 
 import geopandas as gpd
 import shapely.geometry as sg
 from pyquadkey2 import quadkey
+
+logger = logging.getLogger(f"hydromt.{__name__}")
 
 
 def get_geometry_type(
@@ -73,4 +76,5 @@ def quadkeys_from_mask(mask: gpd.GeoDataFrame, level: int = 6) -> list[str]:
         if len(found) != 0 and mask.geometry.iloc[found].intersects(tile).any():
             qks.append(str(qk))
 
+    logger.info(f"Found {len(qks)} quadkeys at level {level} touching the mask")
     return qks

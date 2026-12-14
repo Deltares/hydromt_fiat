@@ -1,5 +1,6 @@
 import geopandas as gpd
 import numpy as np
+import pytest
 import shapely.geometry as sg
 import xarray as xr
 
@@ -8,6 +9,7 @@ from hydromt_fiat.workflows import sample_grid_to_geom
 
 def test_sample_grid_to_geom_all_touched(
     sample_grid: xr.DataArray,
+    caplog: pytest.LogCaptureFixture,
 ):
     # Setup polygons that do not contain any cell center
     gdf = gpd.GeoDataFrame(
@@ -35,6 +37,7 @@ def test_sample_grid_to_geom_all_touched(
     )
     # Assert the output, no cell centers within the polygon
     assert all(out["bar"].values == 0)
+    assert "2 features have no sampled value in 'bar'" in caplog.text
 
 
 def test_sample_grid_to_geom_centroid(

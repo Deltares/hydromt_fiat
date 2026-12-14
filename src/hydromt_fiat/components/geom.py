@@ -120,6 +120,7 @@ i.e. a GeoDataFrame or run the appropriate `create` method with '{name}' as inpu
     @hydromt_step
     def clear(self) -> None:
         """Clear the geometry data."""
+        logger.debug(f"Clearing the data of {self.__class__.__name__}")
         self._data = None
         self._data_attrs = None
         self._initialize(skip_read=True)
@@ -149,6 +150,7 @@ i.e. a GeoDataFrame or run the appropriate `create` method with '{name}' as inpu
         """
         data = {}
         if len(self.data) == 0:
+            logger.debug(f"No data in {self.__class__.__name__}, skip clipping")
             return None
 
         logger.info(f"Clipping data of {self.__class__.__name__}")
@@ -185,6 +187,7 @@ i.e. a GeoDataFrame or run the appropriate `create` method with '{name}' as inpu
         self._assert_entry(geom_name)
 
         # Query the data
+        logger.info(f"Querying '{geom_name}' with: '{query}'")
         geom_data = self.data[geom_name].query(query)
 
         # Set the data
@@ -213,6 +216,7 @@ i.e. a GeoDataFrame or run the appropriate `create` method with '{name}' as inpu
         """
         # If there is no data
         if len(self.data) == 0:
+            logger.debug(f"No data in {self.__class__.__name__}, skip reprojecting")
             return None
 
         logger.info(f"Reproject data in {self.__class__.__name__}")
@@ -226,8 +230,10 @@ i.e. a GeoDataFrame or run the appropriate `create` method with '{name}' as inpu
             # If no crs, cant reproject
             # If equal, do nothing
             if gdf.crs is None or crs == gdf.crs:
+                logger.debug(f"Skip reprojecting '{name}', no crs or crs already equal")
                 data[name] = gdf
                 continue
+            logger.debug(f"Reprojecting '{name}'")
             data[name] = gdf.to_crs(crs)
 
         # If inplace, just set the data and return nothing
@@ -281,6 +287,7 @@ i.e. a GeoDataFrame or run the appropriate `create` method with '{name}' as inpu
         # Assert the presence of the data
         self._assert_entry(geom_name)
 
+        logger.info(f"Sampling '{grid_fname}' to '{geom_name}' as '{column_name}'")
         # Get the data from the catalog
         grid_data = self.data_catalog.get_rasterdataset(
             data_like=grid_fname,
@@ -295,6 +302,7 @@ i.e. a GeoDataFrame or run the appropriate `create` method with '{name}' as inpu
             column_name=column_name,
             method=method,
             all_touched=all_touched,
+            fill_value=fill_value,
             select=select,
         )
 
@@ -320,6 +328,9 @@ i.e. a GeoDataFrame or run the appropriate `create` method with '{name}' as inpu
         """
         self._initialize()
         assert self._data is not None
+        logger.info(
+            f"Adding '{name}' ({len(data)} features) to {self.__class__.__name__}"
+        )
         if name in self._data and replace:
             logger.warning(f"Replacing geometry data: {name}")
 
@@ -358,6 +369,7 @@ column will be removed"
         # Add name to the content
         attrs[NAME] = name
 
+        logger.debug(f"Setting attributes of '{name}' (update: {update})")
         # Set the data
         if not update or name not in self.data_attrs:
             self.data_attrs[name] = self._variable.model_validate(attrs)

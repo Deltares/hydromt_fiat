@@ -1,5 +1,6 @@
 """Vector functionality."""
 
+import logging
 import math
 
 import geopandas as gpd
@@ -8,10 +9,13 @@ import xarray as xr
 from hydromt.gis import full_from_transform, utm_crs
 from pyproj.crs import CRS
 
+from hydromt_fiat.gis.utils import crs_representation
 from hydromt_fiat.gis.vector_utils import get_geometry_type
 from hydromt_fiat.utils import SQUARE__ID, standard_unit
 
 __all__ = ["create_square_vector_grid"]
+
+logger = logging.getLogger(f"hydromt.{__name__}")
 
 
 def create_square_vector_grid(
@@ -54,6 +58,7 @@ def create_square_vector_grid(
         crs=crs,
     ).raster.vector_grid()
     vg[SQUARE__ID] = range(len(vg))
+    logger.debug(f"Created a vector grid of {len(vg)} cells with a {res} m resolution")
 
     # Return the vector grid
     return vg
@@ -77,6 +82,10 @@ def spatial_dimensions(
     # Ensure the geometry is a non geographic CRS
     if geom_data.crs is not None and geom_data.crs.is_geographic:
         crs = utm_crs(geom_data.total_bounds)
+        logger.info(
+            "CRS of data was geographic, reprojecting to projected crs "
+            f"{crs_representation(crs)} for spatial dimensions"
+        )
         geom_data.to_crs(crs, inplace=True)
 
     # Get the geometry type
@@ -124,6 +133,7 @@ def vectorize(
     dist = max((xmax - xmin), (ymax - ymin))
     # Buffer distance is the buffer multiplier multiplied by this distance
     buffer = dist * buffer
+    logger.debug(f"Vectorizing the grid data with a buffer distance of {buffer}")
     area = data
     # Set all nodata values to one, which helps it being vectorized into one polygon
     if uniform:

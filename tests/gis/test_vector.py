@@ -1,3 +1,4 @@
+import logging
 import math
 
 import geopandas as gpd
@@ -73,12 +74,14 @@ def test_spatial_dimensions():
     np.testing.assert_array_almost_equal(actual=out, desired=[1.41], decimal=2)
 
 
-def test_spatial_dimensions_crs():
+def test_spatial_dimensions_crs(caplog: pytest.LogCaptureFixture):
+    caplog.set_level(logging.INFO)
     # Call the function
     g = gpd.GeoDataFrame(geometry=[sg.box(0, 0, 1, 1)], crs=4326)
     out = spatial_dimensions(geom_data=g)
     # Assert the output
     assert g.crs.to_epsg() == 32631
+    assert "CRS of data was geographic" in caplog.text
     np.testing.assert_array_almost_equal(
         actual=out,
         desired=[12322539176],

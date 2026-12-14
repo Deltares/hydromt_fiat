@@ -51,9 +51,8 @@ class QuadkeyVectorDriver(GeoDataFrameDriver):
         if len(qks) == 0:
             raise ValueError("Mask did not touch any quadkeys")
 
-        logger.info(
-            f"Retrieving data from OBM storage for the following quadkeys: {qks}"
-        )
+        logger.info(f"Retrieving data for {len(qks)} quadkeys from: {uri}")
+        logger.debug(f"Quadkeys: {qks}")
         gdfs = []
         # Loop over the quadkeys and download if necessary
         for qk in qks:
@@ -64,6 +63,7 @@ class QuadkeyVectorDriver(GeoDataFrameDriver):
             gdfs.append(gpd.read_file(file, mask=mask))
         # Make into one geodataframe
         gdf = pd.concat(gdfs, ignore_index=True)
+        logger.info(f"Retrieved {len(gdf)} features from {len(qks)} quadkeys")
         # Return the data
         return gdf
 
@@ -91,7 +91,7 @@ class QuadkeyVectorDriver(GeoDataFrameDriver):
         ext = path.suffix
         if ext not in self._supported_extensions:
             logger.warning(
-                f"driver {self.name} has no support for extension {ext}"
+                f"driver {self.name} has no support for extension {ext}, "
                 "switching to .fgb."
             )
             path = path.parent / (path.stem + ".fgb")

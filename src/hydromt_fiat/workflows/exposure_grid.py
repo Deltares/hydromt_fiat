@@ -58,6 +58,7 @@ def infer_exposure_grid_attrs(
         The attributes.
     """
     attrs = {}
+    logger.debug(f"Inferring exposure grid attributes of: {list(data.data_vars)}")
     # First really set a default inferred guess
     for var in data.data_vars:
         type = DEFAULT
@@ -172,6 +173,7 @@ defaulting to the name of the exposure layer"
 
     # Reproject if a grid_like is defined
     if grid_like is not None:
+        logger.info("Reprojecting the exposure data to the existing exposure grid")
         exposure_data = exposure_data.raster.reproject_like(other=grid_like)
 
     return exposure_data, attrs
@@ -239,6 +241,7 @@ def exposure_grid_categorized_setup(
 
     # Reproject if a grid_like is defined
     if grid_like is not None:
+        logger.info("Reprojecting the exposure data to the existing exposure grid")
         exposure_data = exposure_data.raster.reproject_like(other=grid_like)
 
     return exposure_data
@@ -392,6 +395,7 @@ def exposure_grid_from_geometries(
     xr.DataArray
         The resulting array with burned in values.
     """
+    logger.info(f"Rasterizing '{column}' of the exposure geometries (method: {method})")
     da = rasterize(
         geom=exposure_data,
         column=column,

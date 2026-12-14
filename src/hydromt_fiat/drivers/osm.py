@@ -142,7 +142,7 @@ class OSMDriver(GeoDataFrameDriver):
         tags = {uri: tags or options.get("tags") or True}
 
         # Get and return the data
-        logger.info("Retrieving %s data from OSM API", uri)
+        logger.info(f"Retrieving {uri} data from OSM API")
         return osm_request(
             polygon=polygon,
             tags=tags,
@@ -173,7 +173,7 @@ class OSMDriver(GeoDataFrameDriver):
         ext = path.suffix
         if ext not in self._supported_extensions:
             logger.warning(
-                f"driver {self.name} has no support for extension {ext}"
+                f"driver {self.name} has no support for extension {ext}, "
                 "switching to .fgb."
             )
             path = path.parent / (path.stem + ".fgb")
