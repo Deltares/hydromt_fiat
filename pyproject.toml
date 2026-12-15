@@ -38,7 +38,7 @@ dependencies = [
     "affine",
     "certifi>=2026.10.23",
     "geopandas",
-    "hydromt>=1.4.1",
+    "hydromt>=1.5.0.dev",
     "lz4",
     "minio",
     "numpy",
@@ -302,6 +302,7 @@ pip = "*"
 uv = "*"
 
 [tool.pixi.pypi-dependencies]
+hydromt = { git = "https://github.com/Deltares/hydromt.git", branch = "main" }
 hydromt_fiat = { path = ".", editable = true }
 
 [tool.pixi.feature.dev.dependencies]
