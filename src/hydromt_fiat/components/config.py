@@ -61,15 +61,10 @@ class ConfigComponent(ModelComponent):
         )
 
     ## Private methods
-    def _initialize(
-        self,
-        skip_read: bool = False,
-    ) -> None:
+    def _initialize(self) -> None:
         """Initialize the model config."""
         if self._data is None:
             self._data = BaseSettings()
-            if not skip_read and self.root.is_reading_mode():
-                self.read()
 
     ## Properties
     @property
@@ -138,7 +133,7 @@ class ConfigComponent(ModelComponent):
             used as a fallback. By default None.
         """
         self.root._assert_read_mode()
-        self._initialize(skip_read=True)
+        self._initialize()
 
         # Sort the filename
         # Hierarchy: 1) signature, 2) default

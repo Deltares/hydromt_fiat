@@ -11,7 +11,7 @@ from pyproj.crs import CRS
 
 from hydromt_fiat.gis.utils import crs_representation
 from hydromt_fiat.readers import read_geoms
-from hydromt_fiat.utils import REGION
+from hydromt_fiat.utils import GEOMETRY, REGION
 from hydromt_fiat.writers import write_geoms
 
 __all__ = ["RegionComponent"]
@@ -43,20 +43,9 @@ class RegionComponent(SpatialModelComponent):
     ):
         self._data: gpd.GeoDataFrame | None = None
         self._filename: str = filename
-        self._init: bool = False  # Prevention of recursion
         super().__init__(
             model=model,
         )
-
-    ## Private methods
-    def _initialize(
-        self,
-        skip_read: bool = False,
-    ) -> None:
-        """Initialize region."""
-        self._init = True
-        if self.root.is_reading_mode() and not skip_read:
-            self.read()
 
     ## Properties
     @property
@@ -72,8 +61,6 @@ class RegionComponent(SpatialModelComponent):
 
         Return `geopandas.GeoDataFrame`.
         """
-        if self._data is None and not self._init:
-            self._initialize()
         return self._data
 
     ## I/O methods
@@ -95,7 +82,6 @@ class RegionComponent(SpatialModelComponent):
             `geopandas.read_file` function.
         """
         self.root._assert_read_mode()
-        self._initialize(skip_read=True)
 
         # Sort the pathing
         f = filename or self._filename
@@ -165,7 +151,6 @@ class RegionComponent(SpatialModelComponent):
     def clear(self) -> None:
         """Clear the region."""
         self._data = None
-        self._initialize(skip_read=True)
 
     def reproject(
         self,
@@ -204,7 +189,7 @@ class RegionComponent(SpatialModelComponent):
     def set(
         self,
         data: gpd.GeoDataFrame | gpd.GeoSeries,
-        replace: bool = False,
+        union: bool = False,
     ) -> None:
         """Set a region.
 
@@ -215,10 +200,10 @@ class RegionComponent(SpatialModelComponent):
         ----------
         data : gpd.GeoDataFrame | gpd.GeoSeries
             New geometry data to add.
-        replace : bool, optional
-            Whether or not to replace the current region outright. If set to False,
-            a union is created between the existing and given geometries.
-            By default False.
+        union : bool, optional
+            Whether or not create a union between the provided geometry and the current
+            set model region. If set to False, the region is replaced outright with the
+            newly provided geometry. By default False.
         """
         if self.data is not None:
             logger.warning("Replacing/ updating region")
@@ -233,12 +218,12 @@ class RegionComponent(SpatialModelComponent):
             data.to_crs(model_crs, inplace=True)
 
         # Get rid of columns that aren't geometry
-        data = data["geometry"].to_frame()
+        data = data[[GEOMETRY]]
 
         # Make a union with the current region geodataframe
         cur = self.data
-        if cur is not None and not data.equals(cur) and not replace:
+        if cur is not None and not data.equals(cur) and union:
             logger.info("Creating a union of the new and existing region")
-            data = data.union(cur)
+            data = data.union(cur).to_frame()
 
         self._data = data

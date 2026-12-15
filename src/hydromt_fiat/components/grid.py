@@ -65,14 +65,12 @@ class GridComponent(SpatialModelComponent):
             attrs.append(self.data[var].attrs.get(attr, None))
         return attrs
 
-    def _initialize(self, skip_read: bool = False) -> None:
+    def _initialize(self) -> None:
         """Initialize the internal dataset."""
         if self._data_attrs is None:
             self._data_attrs = {}
         if self._data is None:
             self._data = xr.Dataset()
-            if self.root.is_reading_mode() and not skip_read:
-                self.read()
 
     def _reproject(
         self,
@@ -194,7 +192,7 @@ class GridComponent(SpatialModelComponent):
         logger.debug(f"Clearing the data of {self.__class__.__name__}")
         self._data = None
         self._data_attrs = None
-        self._initialize(skip_read=True)
+        self._initialize()
 
     @hydromt_step
     def clip(
@@ -227,7 +225,12 @@ class GridComponent(SpatialModelComponent):
 
         logger.info(f"Clipping data of {self.__class__.__name__}")
         # If so, clip the data
-        data = self.data.raster.clip_geom(geom, buffer=buffer)
+        data = self.data.raster.clip_geom(
+            geom,
+            buffer=buffer,
+            mask=True,
+            all_touched=True,
+        )
         # If inplace, just set the data and return nothing
         if inplace:
             self._data = data

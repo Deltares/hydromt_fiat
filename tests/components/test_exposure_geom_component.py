@@ -31,7 +31,7 @@ def test_exposure_geom_component_empty(mock_model: MagicMock):
     assert isinstance(component.data, dict)
 
 
-def test_exposure_geom_component_read(
+def test_exposure_geom_component_data(
     mock_model_read: MagicMock,
 ):
     # Set the model
@@ -45,8 +45,29 @@ def test_exposure_geom_component_read(
     # Reading by calling the data
     component.data
 
-    # Assert that the data is a dictionary with two elements
+    # Assert that the data is a dictionary
     assert isinstance(component._data, dict)
+    assert len(component._data) == 0
+
+
+def test_exposure_geom_component_read(
+    mock_model_read: MagicMock,
+    exposure_geom_settings: ExposureGeometry,
+):
+    # Set the model
+    model = mock_model_read("geom")
+    # Setup the component
+    component = ExposureGeomsComponent(model=model)
+    # Set the config entry
+    component.model.config.data.exposure = [exposure_geom_settings]
+
+    # Assert it's empty
+    assert component._data is None
+
+    # Calling read to read in the data
+    component.read()
+
+    # Assert the output
     assert len(component._data) == 1
     assert "buildings" in component.data
 

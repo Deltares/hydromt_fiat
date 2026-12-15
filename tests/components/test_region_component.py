@@ -166,7 +166,7 @@ def test_region_component_set_replace(
     assert isinstance(component.region.geometry[0], Polygon)
 
     # Add a polygon that will enter a union with the current region
-    component.set(box_geometry, replace=True)
+    component.set(box_geometry, union=False)
 
     # Assert
     assert len(component.data) == 1
@@ -184,7 +184,7 @@ def test_region_component_set_union(
     assert isinstance(component.region.geometry[0], Polygon)
 
     # Add a polygon that will enter a union with the current region
-    component.set(box_geometry)
+    component.set(box_geometry, union=True)
 
     # Assert
     assert len(component.data) == 1

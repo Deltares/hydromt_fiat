@@ -41,10 +41,10 @@ class OutputGridComponent(GridComponent):
         )
 
     ## Private methods
-    def _initialize(self, skip_read=False):
+    def _initialize(self):
         if self._processed_data is None:
             self._processed_data = {}
-        return super()._initialize(skip_read)
+        return super()._initialize()
 
     def _set(
         self,
@@ -60,7 +60,7 @@ class OutputGridComponent(GridComponent):
         name : str
             The name of the data in the data dictionary.
         """
-        self._initialize(skip_read=True)
+        self._initialize()
         assert self._processed_data is not None
         if name in self._processed_data and id(self._processed_data.get(name)) != id(
             data
@@ -73,7 +73,7 @@ class OutputGridComponent(GridComponent):
     def processed_data(self) -> dict[str, xr.DataArray]:
         """Return the post processed data."""
         if self._processed_data is None:
-            self._initialize(skip_read=True)
+            self._initialize()
         assert self._processed_data is not None
         return self._processed_data
 
@@ -98,7 +98,7 @@ class OutputGridComponent(GridComponent):
             return
         # Assert the mode
         self.root._assert_read_mode()
-        self._initialize(skip_read=True)
+        self._initialize()
 
         # Sort out the read path
         # Hierarchy: 1) signature 2) output defined 3) input derived

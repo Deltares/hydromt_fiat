@@ -120,7 +120,9 @@ def vectorize(
         By default 0.05.
     uniform : bool, optional
         Whether to respect the values of the data or try to vectorize all nodata values
-        into one polygon (or one multipolygon), by default True.
+        into one polygon (or multipolygon). When cells are far apart holding no nodata
+        values are far apart, this can result in multiple geometries. If is advised to
+        call `dissolve` afterwards. By default True.
 
     Returns
     -------

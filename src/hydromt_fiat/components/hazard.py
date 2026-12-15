@@ -85,7 +85,7 @@ class HazardComponent(GridComponent):
         """
         # Check the state
         self.root._assert_read_mode()
-        self._initialize(skip_read=True)
+        self._initialize()
 
         # Sort the filename
         # Hierarchy: 1) signature, 2) config file, 3) default

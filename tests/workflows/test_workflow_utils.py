@@ -88,7 +88,7 @@ def test_process_table(
     )
 
     # Assert the logging
-    assert "Selection query 'country == 'World'' kept 1 of" in caplog.text
+    assert "Selection query 'country == 'World'' returned 1 of" in caplog.text
 
     # Assert the content
     assert isinstance(cost_table, pd.DataFrame)

@@ -11,7 +11,7 @@ from pytest_mock import MockerFixture
 from hydromt_fiat import FIATModel
 from hydromt_fiat.components import HazardComponent
 from hydromt_fiat.errors import MissingRegionError
-from hydromt_fiat.settings.hazard import HazardVariable
+from hydromt_fiat.settings.hazard import Hazard, HazardVariable
 from hydromt_fiat.utils import (
     HAZARD,
     RP,
@@ -32,8 +32,9 @@ def test_hazard_component_empty(
     assert isinstance(component.data, xr.Dataset)
 
 
-def test_hazard_component_read(
+def test_hazard_component_data(
     mock_model_read: MagicMock,
+    hazard_settings: Hazard,
 ):
     # Setup the model
     model = mock_model_read("geom")
@@ -42,32 +43,35 @@ def test_hazard_component_read(
     # Assert current state
     assert component._data is None
 
-    # Read the data by calling 'data' property
-    # This will fall back on the config
+    # Call data property
     component.data
+
+    # Assert the state
+    assert component._data is not None
+    assert len(component.data.data_vars) == 0
+
+
+def test_hazard_component_read(
+    mock_model_read: MagicMock,
+    hazard_settings: Hazard,
+):
+    # Setup the model
+    model = mock_model_read("geom")
+    # Setup the component
+    component = HazardComponent(model=model)
+    # Set the config entry
+    component.model.config.data.hazard = hazard_settings
+    # Assert current state
+    assert component._data is None
+
+    # Read the data
+    component.read()
 
     # Assert the state
     assert component._data is not None
     assert len(component.data.data_vars) == 1
     # Assert the attributes, which are inferred as there are no settings present
     assert component.data_attrs["flood_event"].type == WATER__DEPTH
-
-
-def test_hazard_component_read_settings(
-    mock_model_read: MagicMock,
-):
-    # Setup the model with the settings file
-    model = mock_model_read("geom", settings="settings_geom.toml")
-    # Set a different type in the settings
-    model.config.data.hazard.variables[0].type = "duration"
-    # Setup the component
-    component = HazardComponent(model=model)
-
-    # Read the data by calling 'data' property
-    component.data
-
-    # Assert the attributes, which are taken from the settings
-    assert component.data_attrs["flood_event"].type == "duration"
 
 
 def test_hazard_component_read_sig(

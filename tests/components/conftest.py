@@ -16,7 +16,14 @@ from pytest_mock import MockerFixture
 from hydromt_fiat import FIATModel
 from hydromt_fiat.components import ConfigComponent
 from hydromt_fiat.components.config import SETTINGS_DICT
-from hydromt_fiat.utils import DEFAULT
+from hydromt_fiat.settings import ExposureGeometry, ExposureGrid, Hazard, Vulnerability
+from hydromt_fiat.settings.exposure import (
+    ExposureGeometryVariable,
+    ExposureGridVariable,
+)
+from hydromt_fiat.settings.hazard import HazardVariable
+from hydromt_fiat.settings.vulnerability import VulnerabilityVariable
+from hydromt_fiat.utils import CURVES, DEFAULT, EXPOSURE, HAZARD
 
 
 ## Models and Mocked objects
@@ -105,6 +112,54 @@ def mock_model_read(
         return model
 
     return _factory
+
+
+## Settings to read from
+@pytest.fixture(scope="session")
+def exposure_geom_settings(model_data_clipped_path: Path) -> ExposureGeometry:
+    return ExposureGeometry(
+        file=Path(model_data_clipped_path, EXPOSURE, "buildings.fgb"),
+        variables=ExposureGeometryVariable(vulnerability=DEFAULT),
+    )
+
+
+@pytest.fixture(scope="session")
+def exposure_grid_settings(model_data_clipped_path: Path) -> ExposureGrid:
+    return ExposureGrid(
+        file=Path(model_data_clipped_path, EXPOSURE, "spatial.nc"),
+        variables=[
+            ExposureGridVariable(
+                name="industrial_content",
+                fn_curve="in2",
+                type="default",
+                vulnerability="default",
+            ),
+            ExposureGridVariable(name="buildings", type="categorized"),
+            ExposureGridVariable(name="buildings_structure", type="values"),
+        ],
+    )
+
+
+@pytest.fixture(scope="session")
+def hazard_settings(model_data_clipped_path: Path) -> Hazard:
+    return Hazard(
+        file=Path(model_data_clipped_path, f"{HAZARD}.nc"),
+        variables=[HazardVariable(name="flood_event", type="water_depth")],
+    )
+
+
+@pytest.fixture(scope="session")
+def vulnerability_settings(model_data_clipped_path: Path) -> Hazard:
+    return Vulnerability(
+        file=Path(model_data_clipped_path, f"{CURVES}.nc"),
+        variables=[
+            VulnerabilityVariable(
+                name="default",
+                method="flood.depth",
+                types={"water_depth_default": "water_depth"},
+            ),
+        ],
+    )
 
 
 ## Extra data paths

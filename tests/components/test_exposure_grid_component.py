@@ -47,7 +47,7 @@ def test_exposure_grid_component_empty(
     assert isinstance(component.data, xr.Dataset)
 
 
-def test_exposure_grid_component_read(
+def test_exposure_grid_component_data(
     mock_model_read: MagicMock,
 ):
     # Setup the model
@@ -59,6 +59,25 @@ def test_exposure_grid_component_read(
     component.data
 
     # No config so it wont read anything
+    assert isinstance(component.data, xr.Dataset)
+    assert len(component.data) == 0
+
+
+def test_exposure_grid_component_read(
+    mock_model_read: MagicMock,
+    exposure_grid_settings: ExposureGridVariable,
+):
+    # Setup the model
+    model = mock_model_read("grid")
+    # Setup the component
+    component = ExposureGridComponent(model=model)
+    # Set the config entry
+    component.model.config.data.exposure = exposure_grid_settings
+
+    # Read the data using the signature of the read method
+    component.read()
+
+    # Read
     assert len(component.data.data_vars) == 7
     assert "industrial_content" in component.data.data_vars
     # Assert the attributes, which are taken from the settings
@@ -80,10 +99,10 @@ def test_exposure_grid_component_read_sig(
     # Read the data using the signature of the read method
     component.read(f"{EXPOSURE}/spatial.nc")
 
-    # No config so it wont read anything
+    # Assert the output
     assert len(component.data.data_vars) == 7
     assert "industrial_content" in component.data.data_vars
-    # Assert the attributes, which are inferred as there are no settings present
+    # Assert the attributes, which are taken from the settings
     assert set(component.data_attrs) == set(component.data.data_vars)
     assert component.data_attrs["industrial_content"].type == DEFAULT
 

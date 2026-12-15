@@ -57,17 +57,12 @@ class GeomsComponent(SpatialModelComponent):
 i.e. a GeoDataFrame or run the appropriate `create` method with '{name}' as input"
             )
 
-    def _initialize(
-        self,
-        skip_read: bool = False,
-    ) -> None:
+    def _initialize(self) -> None:
         """Initialize geoms data structure (dict)."""
         if self._data_attrs is None:
             self._data_attrs = {}
         if self._data is None:
             self._data = {}
-            if self.root.is_reading_mode() and not skip_read:
-                self.read()
 
     ## Properties
     @property
@@ -123,7 +118,7 @@ i.e. a GeoDataFrame or run the appropriate `create` method with '{name}' as inpu
         logger.debug(f"Clearing the data of {self.__class__.__name__}")
         self._data = None
         self._data_attrs = None
-        self._initialize(skip_read=True)
+        self._initialize()
 
     @hydromt_step
     def clip(
@@ -158,7 +153,13 @@ i.e. a GeoDataFrame or run the appropriate `create` method with '{name}' as inpu
         for key, gdf in self.data.items():
             if geom.crs and gdf.crs and gdf.crs != geom.crs:
                 geom = geom.to_crs(gdf.crs)
-            data[key] = gdf.clip(geom)
+            # Based on a spatial index query
+            idxs = gdf.sindex.query(
+                geom.geometry,
+                predicate="contains",
+                output_format="dense",
+            )
+            data[key] = gdf[idxs]
         # If inplace is true, just set the new data and return None
         if inplace:
             self._data = data
