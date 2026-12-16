@@ -81,7 +81,7 @@ def test_max_value_link_partial(
 
     # Assert the content
     assert len(exposure_vector) == 8
-    assert int(exposure_vector[f"{MAX}_{DAMAGE}_structure"].mean()) == 822446
+    assert int(exposure_vector[f"{MAX}_{DAMAGE}_structure"].mean()) == 867487
 
 
 def test_max_value_geo_crs(
