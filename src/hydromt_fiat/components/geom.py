@@ -189,7 +189,7 @@ i.e. a GeoDataFrame or run the appropriate `create` method with '{name}' as inpu
 
         # Query the data
         logger.info(f"Querying '{geom_name}' with: '{query}'")
-        geom_data = self.data[geom_name].query(query)
+        geom_data = self.data[geom_name].query(query).reset_index(drop=True)
 
         # Set the data
         self.set(geom_data, name=geom_name, replace=False)

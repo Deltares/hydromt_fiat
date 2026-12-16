@@ -317,13 +317,23 @@ only resolution set"
         xr.Dataset | None
             Return a dataset if the inplace is False.
         """
+        # Check the spatial component
+        if not check_spatial(self.data):
+            logger.debug(
+                f"No spatial data in {self.__class__.__name__}, skip reprojecting",
+            )
+            return None
+
         # CRS type ensurance
         if not isinstance(crs, CRS):
             crs = CRS.from_user_input(crs)
 
         # No need for reprojecting if this is the case
-        if crs == self.crs:
-            logger.debug(f"Crs of {self.__class__.__name__} already equal, skip")
+        if crs == self.crs or self.crs is None:
+            logger.debug(
+                f"Crs of {self.__class__.__name__} already equal or unknown, "
+                "skip reprojecting"
+            )
             return None
 
         logger.info(
@@ -364,6 +374,13 @@ only resolution set"
         xr.Dataset | None
             Return a dataset if the inplace is False.
         """
+        # Check the spatial component
+        if not check_spatial(self.data):
+            logger.debug(
+                f"No spatial data in {self.__class__.__name__}, skip reprojecting",
+            )
+            return None
+
         name = "user provided dataset"
         # If it's not a string try to directly reproject
         if not isinstance(ds_like, str):
