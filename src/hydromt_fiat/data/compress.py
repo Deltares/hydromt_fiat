@@ -9,7 +9,6 @@ from enum import Enum
 from pathlib import Path
 from typing import Any, Protocol
 
-import lz4.frame
 from tqdm import tqdm
 
 from hydromt_fiat.utils import BAR_FORMAT
@@ -30,7 +29,6 @@ class Decompressors(Enum):
 
     bzip2 = bz2.BZ2Decompressor
     gzip = zlib.decompressobj
-    lz4 = lz4.frame.LZ4FrameDecompressor
     xz = lzma.LZMADecompressor
 
 
@@ -39,7 +37,6 @@ class DecompressorsKwargs(Enum):
 
     bzip2 = {}
     gzip = {"wbits": 16 + zlib.MAX_WBITS}
-    lz4 = {}
     xz = {}
 
 
