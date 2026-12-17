@@ -12,6 +12,7 @@ from shapely.geometry import box
 
 from hydromt_fiat import FIATModel
 from hydromt_fiat.components.geom import GeomsComponent
+from hydromt_fiat.settings.exposure import ExposureGeometryVariable
 from hydromt_fiat.settings.variables import Variable
 
 # Overwrite the abstractmethods to be able to initialize it
@@ -526,6 +527,28 @@ def test_geom_component_set_attrs(
     # Assert the state
     assert len(component.data_attrs) == 1
     assert component.data_attrs["ds1"] is previous
+
+
+def test_geom_component_set_attrs_update_append(
+    mocker: MockerFixture,
+    mock_model: MagicMock,
+):
+    # Setup the component, with a variable settings class that holds a list
+    mocker.patch.object(GeomsComponent, "_variable", ExposureGeometryVariable)
+    component = GeomsComponent(model=mock_model("geom"))
+    component.set_attrs("ds1", {"vulnerability": "default"})
+    assert component.data_attrs["ds1"].impact_type == ["damage"]
+
+    # Update the entry with another impact type
+    component.set_attrs("ds1", {"impact_type": ["affected"]}, update=True)
+
+    # Assert the state, the list is extended instead of replaced
+    assert component.data_attrs["ds1"].impact_type == ["damage", "affected"]
+    assert component.data_attrs["ds1"].vulnerability == "default"
+
+    # Without update the entry is replaced altogether
+    component.set_attrs("ds1", {"vulnerability": "default"})
+    assert component.data_attrs["ds1"].impact_type == ["damage"]
 
 
 def test_geom_component_set_attrs_errors(

@@ -165,7 +165,7 @@ def test_region_component_set_replace(
     component.set(build_region)
     assert isinstance(component.region.geometry[0], Polygon)
 
-    # Add a polygon that will enter a union with the current region
+    # Add a polygon that will replace the current region
     component.set(box_geometry, union=False)
 
     # Assert
@@ -187,6 +187,8 @@ def test_region_component_set_union(
     component.set(box_geometry, union=True)
 
     # Assert
+    assert isinstance(component.data, gpd.GeoDataFrame)
+    assert len(component.data.columns) == 1
     assert len(component.data) == 1
     assert isinstance(component.region.geometry[0], MultiPolygon)
 

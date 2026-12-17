@@ -15,6 +15,7 @@ from pydantic import BaseModel
 from pyproj.crs import CRS
 
 from hydromt_fiat import workflows
+from hydromt_fiat.settings.base import BaseModelF
 from hydromt_fiat.utils import NAME
 
 __all__ = ["GeomsComponent"]
@@ -35,7 +36,7 @@ class GeomsComponent(SpatialModelComponent):
         region_component: str | None = None,
     ):
         self._data: dict[str, gpd.GeoDataFrame] | None = None
-        self._data_attrs: dict[str, BaseModel] | None = None
+        self._data_attrs: dict[str, BaseModelF] | None = None
         super().__init__(
             model=model,
             region_component=region_component,
@@ -93,7 +94,7 @@ i.e. a GeoDataFrame or run the appropriate `create` method with '{name}' as inpu
         return self._data
 
     @property
-    def data_attrs(self) -> dict[str, BaseModel]:
+    def data_attrs(self) -> dict[str, BaseModelF]:
         """Return the data variables/ settings."""
         if self._data_attrs is None:
             self._initialize()
@@ -375,4 +376,4 @@ column will be removed"
         if not update or name not in self.data_attrs:
             self.data_attrs[name] = self._variable.model_validate(attrs)
             return
-        self.data_attrs[name].update(**attrs)
+        self.data_attrs[name].update(values=attrs, append=True)

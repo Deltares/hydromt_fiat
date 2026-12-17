@@ -17,7 +17,7 @@ from hydromt_fiat.errors import MissingRegionError
 from hydromt_fiat.gis.raster import expand_raster_to_bounds
 from hydromt_fiat.gis.raster_utils import check_spatial, force_ns
 from hydromt_fiat.gis.utils import crs_representation
-from hydromt_fiat.settings.variables import Variable
+from hydromt_fiat.settings.variables import GridVariable, Variable
 from hydromt_fiat.utils import GRID, NAME
 
 __all__ = ["GridComponent"]
@@ -39,7 +39,7 @@ class GridComponent(SpatialModelComponent):
         region_component: str | None = None,
     ):
         self._data: xr.Dataset | None = None
-        self._data_attrs: dict[str, Variable] | None = None
+        self._data_attrs: dict[str, GridVariable] | None = None
         super().__init__(
             model=model,
             region_component=region_component,
@@ -144,7 +144,7 @@ class GridComponent(SpatialModelComponent):
         return self._data
 
     @property
-    def data_attrs(self) -> dict[str, Variable]:
+    def data_attrs(self) -> dict[str, GridVariable]:
         """Return the data variables/ settings."""
         if self._data_attrs is None:
             self._initialize()
@@ -498,7 +498,7 @@ only resolution set"
         if not update or name not in self.data_attrs:
             self.data_attrs[name] = self._variable.model_validate(attrs)
             return
-        self.data_attrs[name].update(**attrs)
+        self.data_attrs[name].update(values=attrs)
 
     @hydromt_step
     def update_uniform(
