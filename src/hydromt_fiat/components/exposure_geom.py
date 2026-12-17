@@ -95,7 +95,7 @@ class ExposureGeomsComponent(GeomsComponent):
             logger.info("Model type not set to 'geom', skipping reading")
             return
         self.root._assert_read_mode()
-        self._initialize(skip_read=True)
+        self._initialize()
 
         # Sort the filenames
         # Hierarchy: 1) signature, 2) settings file, 3) default

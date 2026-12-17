@@ -15,6 +15,7 @@ from pydantic import BaseModel
 from pyproj.crs import CRS
 
 from hydromt_fiat import workflows
+from hydromt_fiat.settings.base import BaseModelF
 from hydromt_fiat.utils import NAME
 
 __all__ = ["GeomsComponent"]
@@ -35,7 +36,7 @@ class GeomsComponent(SpatialModelComponent):
         region_component: str | None = None,
     ):
         self._data: dict[str, gpd.GeoDataFrame] | None = None
-        self._data_attrs: dict[str, BaseModel] | None = None
+        self._data_attrs: dict[str, BaseModelF] | None = None
         super().__init__(
             model=model,
             region_component=region_component,
@@ -57,17 +58,12 @@ class GeomsComponent(SpatialModelComponent):
 i.e. a GeoDataFrame or run the appropriate `create` method with '{name}' as input"
             )
 
-    def _initialize(
-        self,
-        skip_read: bool = False,
-    ) -> None:
+    def _initialize(self) -> None:
         """Initialize geoms data structure (dict)."""
         if self._data_attrs is None:
             self._data_attrs = {}
         if self._data is None:
             self._data = {}
-            if self.root.is_reading_mode() and not skip_read:
-                self.read()
 
     ## Properties
     @property
@@ -98,7 +94,7 @@ i.e. a GeoDataFrame or run the appropriate `create` method with '{name}' as inpu
         return self._data
 
     @property
-    def data_attrs(self) -> dict[str, BaseModel]:
+    def data_attrs(self) -> dict[str, BaseModelF]:
         """Return the data variables/ settings."""
         if self._data_attrs is None:
             self._initialize()
@@ -123,7 +119,7 @@ i.e. a GeoDataFrame or run the appropriate `create` method with '{name}' as inpu
         logger.debug(f"Clearing the data of {self.__class__.__name__}")
         self._data = None
         self._data_attrs = None
-        self._initialize(skip_read=True)
+        self._initialize()
 
     @hydromt_step
     def clip(
@@ -158,7 +154,13 @@ i.e. a GeoDataFrame or run the appropriate `create` method with '{name}' as inpu
         for key, gdf in self.data.items():
             if geom.crs and gdf.crs and gdf.crs != geom.crs:
                 geom = geom.to_crs(gdf.crs)
-            data[key] = gdf.clip(geom)
+            # Based on a spatial index query
+            idxs = gdf.sindex.query(
+                geom.geometry,
+                predicate="contains",
+                output_format="dense",
+            )
+            data[key] = gdf[idxs]
         # If inplace is true, just set the new data and return None
         if inplace:
             self._data = data
@@ -188,7 +190,7 @@ i.e. a GeoDataFrame or run the appropriate `create` method with '{name}' as inpu
 
         # Query the data
         logger.info(f"Querying '{geom_name}' with: '{query}'")
-        geom_data = self.data[geom_name].query(query)
+        geom_data = self.data[geom_name].query(query).reset_index(drop=True)
 
         # Set the data
         self.set(geom_data, name=geom_name, replace=False)
@@ -374,4 +376,4 @@ column will be removed"
         if not update or name not in self.data_attrs:
             self.data_attrs[name] = self._variable.model_validate(attrs)
             return
-        self.data_attrs[name].update(**attrs)
+        self.data_attrs[name].update(values=attrs, append=True)

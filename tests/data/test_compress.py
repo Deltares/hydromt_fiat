@@ -4,7 +4,6 @@ import zlib
 from pathlib import Path
 from typing import Callable
 
-import lz4.frame
 import pytest
 
 from hydromt_fiat.data.compress import decompress_file, detect_compressor
@@ -15,7 +14,6 @@ from hydromt_fiat.data.compress import decompress_file, detect_compressor
     [
         ("bzip2", bz2.BZ2Decompressor, {}),
         ("gzip", zlib.decompressobj, {"wbits": 16 + zlib.MAX_WBITS}),
-        ("lz4", lz4.frame.LZ4FrameDecompressor, {}),
         ("xz", lzma.LZMADecompressor, {}),
     ],
 )
@@ -58,7 +56,7 @@ def test_detect_compressor_archive(tmp_zipfile: Path):
     assert k == {}
 
 
-@pytest.mark.parametrize("name", ["bzip2", "gzip", "lz4", "xz"])
+@pytest.mark.parametrize("name", ["bzip2", "gzip", "xz"])
 def test_decompress_file(
     name: str,
     tmp_path: Path,

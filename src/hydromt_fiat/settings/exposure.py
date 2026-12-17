@@ -9,7 +9,7 @@ from pydantic import (
 
 from hydromt_fiat.settings.base import BaseModelF
 from hydromt_fiat.settings.file import InputFileModel
-from hydromt_fiat.settings.variables import Variable
+from hydromt_fiat.settings.variables import GridVariable
 from hydromt_fiat.utils import IMPACT__TYPE
 
 __all__ = ["ExposureGeometry", "ExposureGrid", "ExposureGridVariable"]
@@ -87,7 +87,7 @@ class ExposureGridSettings(BaseModel):
     )
 
 
-class ExposureGridVariable(Variable):
+class ExposureGridVariable(GridVariable):
     """Settings for a variable (layer) of the exposure grid dataset."""
 
     fn_curve: str | int | None = Field(

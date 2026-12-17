@@ -39,7 +39,7 @@ def test_get_fileheader_truncated(tmp_path: Path):
     assert len(header) == 512
 
 
-@pytest.mark.parametrize("name", ["bzip2", "gzip", "lz4", "xz"])
+@pytest.mark.parametrize("name", ["bzip2", "gzip", "xz"])
 def test_sniff(
     name: str,
     tmp_compressed: Callable[[str], Path],

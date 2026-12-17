@@ -8,6 +8,7 @@ import pandas as pd
 
 from hydromt_fiat.gis.vector import spatial_dimensions
 from hydromt_fiat.utils import (
+    _INDEX,
     COST__TYPE,
     IMPACT__SUBTYPE,
     MAX,
@@ -109,11 +110,16 @@ def max_value(
 
     # Link the cost type to the exposure data
     data_or_size = len(exposure_data)  # For size check later
-    exposure_data[COST__TYPE] = exposure_data[[OBJECT__TYPE]].merge(
-        exposure_cost_link,
-        on=OBJECT__TYPE,
-        how="inner",
-    )[COST__TYPE]
+    exposure_data[COST__TYPE] = (
+        exposure_data[[OBJECT__TYPE]]
+        .reset_index(names=_INDEX)
+        .merge(
+            exposure_cost_link,
+            on=OBJECT__TYPE,
+            how="inner",
+        )
+        .set_index(_INDEX)[COST__TYPE]
+    )
 
     # Drop the data that cannnot be linked
     exposure_data = exposure_data.dropna(subset=COST__TYPE)

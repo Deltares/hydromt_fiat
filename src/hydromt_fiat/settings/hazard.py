@@ -7,7 +7,7 @@ from pydantic import (
 )
 
 from hydromt_fiat.settings.file import InputFileModel
-from hydromt_fiat.settings.variables import Variable
+from hydromt_fiat.settings.variables import GridVariable
 
 __all__ = ["Hazard", "HazardVariable"]
 
@@ -23,7 +23,7 @@ class HazardSettings(BaseModel):
     )
 
 
-class HazardVariable(Variable):
+class HazardVariable(GridVariable):
     """Settings for a variable (band) of the hazard dataset."""
 
     rp: float | None = Field(

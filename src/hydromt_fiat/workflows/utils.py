@@ -87,7 +87,7 @@ def process_table(
         n_before = len(table)
         table = table.query(select)
         logger.info(
-            f"Selection query '{select}' kept {len(table)} of {n_before} entries"
+            f"Selection query '{select}' returned {len(table)} of {n_before} entries"
         )
         # Check if the resulting DataFrame is empty after selection
         if len(table) == 0:

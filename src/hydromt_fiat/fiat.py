@@ -241,9 +241,11 @@ the method requires '{type}'"
             file or a geopandas GeoDataFrame.
         """
         # First update the region to the new region, thereby replace
-        self.set_region(region, replace=True)
+        self.set_region(region, union=False)
+        bbox_fstr = [round(float(item), 3) for item in self.region.total_bounds]
         logger.info(
-            f"Clipping FIAT model with geometry with bbox {self.region.total_bounds}"
+            f"Clipping FIAT model with geometry with bbox {bbox_fstr} "
+            f"in crs '{crs_representation(self.region.crs)}'"
         )
         # Call the clip methods of the spatial components
         for name, component in self.components.items():
@@ -331,7 +333,7 @@ the method requires '{type}'"
     def set_region(
         self,
         region: Path | str | gpd.GeoDataFrame,
-        replace: bool = False,
+        union: bool = False,
     ) -> None:
         """Set the region of the FIAT model.
 
@@ -340,8 +342,8 @@ the method requires '{type}'"
         region : Path | str | gpd.GeoDataFrame
             Path to the region vector file or a loaded vector file that takes the form
             of a geopandas GeoDataFrame.
-        replace : bool, optional
-            If False, a union is created between provided and existing geometries.
+        union : bool, optional
+            If True, a union is created between provided and existing geometries.
             By default False.
         """
         if isinstance(region, (Path, str)):
@@ -359,7 +361,7 @@ the method requires '{type}'"
 `gpd.GeoDataframe` or `Path`/ `str`"
             )
         # Set the region in the region component
-        self.components[REGION].set(geom, replace=replace)
+        self.components[REGION].set(geom, union=union)
 
     @hydromt_step
     def set_risk(self, risk: bool) -> None:

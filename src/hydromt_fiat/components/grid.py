@@ -17,7 +17,7 @@ from hydromt_fiat.errors import MissingRegionError
 from hydromt_fiat.gis.raster import expand_raster_to_bounds
 from hydromt_fiat.gis.raster_utils import check_spatial, force_ns
 from hydromt_fiat.gis.utils import crs_representation
-from hydromt_fiat.settings.variables import Variable
+from hydromt_fiat.settings.variables import GridVariable, Variable
 from hydromt_fiat.utils import GRID, NAME
 
 __all__ = ["GridComponent"]
@@ -39,7 +39,7 @@ class GridComponent(SpatialModelComponent):
         region_component: str | None = None,
     ):
         self._data: xr.Dataset | None = None
-        self._data_attrs: dict[str, Variable] | None = None
+        self._data_attrs: dict[str, GridVariable] | None = None
         super().__init__(
             model=model,
             region_component=region_component,
@@ -65,14 +65,12 @@ class GridComponent(SpatialModelComponent):
             attrs.append(self.data[var].attrs.get(attr, None))
         return attrs
 
-    def _initialize(self, skip_read: bool = False) -> None:
+    def _initialize(self) -> None:
         """Initialize the internal dataset."""
         if self._data_attrs is None:
             self._data_attrs = {}
         if self._data is None:
             self._data = xr.Dataset()
-            if self.root.is_reading_mode() and not skip_read:
-                self.read()
 
     def _reproject(
         self,
@@ -146,7 +144,7 @@ class GridComponent(SpatialModelComponent):
         return self._data
 
     @property
-    def data_attrs(self) -> dict[str, Variable]:
+    def data_attrs(self) -> dict[str, GridVariable]:
         """Return the data variables/ settings."""
         if self._data_attrs is None:
             self._initialize()
@@ -194,7 +192,7 @@ class GridComponent(SpatialModelComponent):
         logger.debug(f"Clearing the data of {self.__class__.__name__}")
         self._data = None
         self._data_attrs = None
-        self._initialize(skip_read=True)
+        self._initialize()
 
     @hydromt_step
     def clip(
@@ -227,7 +225,12 @@ class GridComponent(SpatialModelComponent):
 
         logger.info(f"Clipping data of {self.__class__.__name__}")
         # If so, clip the data
-        data = self.data.raster.clip_geom(geom, buffer=buffer)
+        data = self.data.raster.clip_geom(
+            geom,
+            buffer=buffer,
+            mask=True,
+            all_touched=True,
+        )
         # If inplace, just set the data and return nothing
         if inplace:
             self._data = data
@@ -314,13 +317,23 @@ only resolution set"
         xr.Dataset | None
             Return a dataset if the inplace is False.
         """
+        # Check the spatial component
+        if not check_spatial(self.data):
+            logger.debug(
+                f"No spatial data in {self.__class__.__name__}, skip reprojecting",
+            )
+            return None
+
         # CRS type ensurance
         if not isinstance(crs, CRS):
             crs = CRS.from_user_input(crs)
 
         # No need for reprojecting if this is the case
-        if crs == self.crs:
-            logger.debug(f"Crs of {self.__class__.__name__} already equal, skip")
+        if crs == self.crs or self.crs is None:
+            logger.debug(
+                f"Crs of {self.__class__.__name__} already equal or unknown, "
+                "skip reprojecting"
+            )
             return None
 
         logger.info(
@@ -361,6 +374,13 @@ only resolution set"
         xr.Dataset | None
             Return a dataset if the inplace is False.
         """
+        # Check the spatial component
+        if not check_spatial(self.data):
+            logger.debug(
+                f"No spatial data in {self.__class__.__name__}, skip reprojecting",
+            )
+            return None
+
         name = "user provided dataset"
         # If it's not a string try to directly reproject
         if not isinstance(ds_like, str):
@@ -478,7 +498,7 @@ only resolution set"
         if not update or name not in self.data_attrs:
             self.data_attrs[name] = self._variable.model_validate(attrs)
             return
-        self.data_attrs[name].update(**attrs)
+        self.data_attrs[name].update(values=attrs)
 
     @hydromt_step
     def update_uniform(

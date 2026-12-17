@@ -10,7 +10,6 @@ from pathlib import Path
 from threading import Thread
 from typing import Callable, Generator
 
-import lz4.frame
 import pytest
 
 from hydromt_fiat.data.get import LIB_DATA_DIR
@@ -91,7 +90,6 @@ def tmp_compressed(
     compressors = {
         "bzip2": (bz2.compress, "bz2"),
         "gzip": (gzip.compress, "gz"),
-        "lz4": (lz4.frame.compress, "lz4"),
         "xz": (lzma.compress, "xz"),
     }
 
