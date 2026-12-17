@@ -95,7 +95,7 @@ class ExposureGeomsComponent(GeomsComponent):
             logger.info("Model type not set to 'geom', skipping reading")
             return
         self.root._assert_read_mode()
-        self._initialize(skip_read=True)
+        self._initialize()
 
         # Sort the filenames
         # Hierarchy: 1) signature, 2) settings file, 3) default
@@ -273,6 +273,7 @@ use 'set_region' before this method"
 
         # Check if we want to re-setup the exposure data and internal link
         if redo:
+            logger.info(f"Redoing the setup of '{exposure_fname}'")
             self._assert_entry(exposure_fname)
             exposure_fname = self.data[exposure_fname]
 
@@ -284,12 +285,15 @@ use 'set_region' before this method"
             geom=(self.model.region if not redo else None),
             **kwargs,
         )
+        logger.info(f"Read {len(exposure_data)} exposure features for '{name}'")
         exposure_link = None
         if exposure_link_fname is not None:
             exposure_link = self.model.data_catalog.get_dataframe(
                 data_like=exposure_link_fname,
                 **(read_link_kwargs or {}),
             )
+        else:
+            logger.debug("No exposure link data provided")
 
         # Call the workflows function(s) to manipulate the data
         exposure_vector = workflows.exposure_geoms_setup(
@@ -337,6 +341,10 @@ use 'set_region' before this method"
         # Check for data
         self.model._assert_model_type(GEOM)
         self._assert_entry(exposure_name)
+        logger.info(
+            f"Linking '{exposure_name}' to vulnerability '{vulnerability_name}' "
+            f"for impact type(s): {impact_type}"
+        )
         exposure_data = self.data[exposure_name]
 
         # Check for vulnerability
@@ -370,7 +378,7 @@ use 'set_region' before this method"
         per_unit: bool = True,
         read_table_kwargs: dict[str, Any] | None = None,
         read_link_kwargs: dict[str, Any] | None = None,
-        **select,
+        select: str | None = None,
     ) -> None:
         """Create the maximum potential value per object in an existing dataset.
 
@@ -413,10 +421,10 @@ use 'set_region' before this method"
             Optional keyword arguments for reading the `exposure_cost_link_fname` data.
             These arguments are passed to the HydroMT
             :py:meth:`~hydromt.DataCatalog.get_dataframe` method. By default None.
-        **select : dict
+        select : str, optional
             Keyword arguments used to select data from the exposure cost table.
             E.g. a column is present named 'country' and the wanted values are in the
-            row with 'UK', provided country='UK' as keyword argument.
+            row with 'UK', provided "country == 'UK'" as a query. By default None.
         """
         self.model._assert_model_type(GEOM)
         logger.info(f"Setting up maximum value for {exposure_name}")
@@ -444,8 +452,9 @@ Either provide a filename or a dictionary/ DataFrame."
             table=exposure_cost_table,
             column_name=VALUE,
             index_name=COST__TYPE,
-            **select,
+            select=select,
         )
+        logger.debug(f"Using {len(exposure_cost_table)} cost types from the cost table")
 
         # Get the exposure cost link is not None
         exposure_cost_link = None

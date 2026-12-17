@@ -58,10 +58,10 @@ class OutputGeomsComponent(GeomsComponent):
 method with '{name}' as input"
             )
 
-    def _initialize(self, skip_read=False):
+    def _initialize(self):
         if self._processed_data is None:
             self._processed_data = {}
-        return super()._initialize(skip_read)
+        return super()._initialize()
 
     def _set(
         self,
@@ -77,7 +77,7 @@ method with '{name}' as input"
         name : str
             Geometry name.
         """
-        self._initialize(skip_read=True)
+        self._initialize()
         assert self._processed_data is not None
         if name in self._processed_data and id(self._processed_data.get(name)) != id(
             data
@@ -108,7 +108,7 @@ column will be removed"
     def processed_data(self) -> dict[str, gpd.GeoDataFrame]:
         """Return the post processed data."""
         if self._processed_data is None:
-            self._initialize(skip_read=True)
+            self._initialize()
         assert self._processed_data is not None
         return self._processed_data
 
@@ -133,7 +133,7 @@ column will be removed"
             return
         # Assert the mode
         self.root._assert_read_mode()
-        self._initialize(skip_read=True)
+        self._initialize()
 
         # Sort out the pathing
         # Hierarchy: 1) signature 2) settings

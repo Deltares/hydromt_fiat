@@ -71,6 +71,7 @@ def infer_exposure_geom_attrs(
     if not entry:
         return attrs
     # Otherwise set from settings
+    logger.debug(f"Inferring the attributes of '{name}' from the settings")
     attrs = entry[0].model_dump(exclude_none=True)
     return attrs
 
@@ -242,6 +243,7 @@ def exposure_geoms_link_vulnerability(
     data_m_size = len(exposure_data)
     # Go through the unique new headers
     header_list = headers.unique().tolist()
+    logger.info(f"Linking {len(header_list)} impact (sub)types: {header_list}")
     for header in header_list:
         link = vulnerability[headers == header][[OBJECT__TYPE, CURVE]]
         link = link.rename(
@@ -301,6 +303,10 @@ def exposure_geoms_add_columns(
     gpd.GeoDataFrame
         The exposure data with the added columns.
     """
+    existing = [column for column in columns if column in exposure_data.columns]
+    if existing:
+        logger.info(f"Overwriting existing columns: {existing}")
+    logger.debug(f"Adding columns: {columns}")
     if isinstance(values, (int, float, str, list)):
         if not isinstance(values, list):
             values = [values] * len(columns)

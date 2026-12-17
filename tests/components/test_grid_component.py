@@ -9,6 +9,7 @@ import xarray as xr
 from pydantic import ValidationError
 from pyproj.crs import CRS
 from pytest_mock import MockerFixture
+from shapely.geometry import Polygon
 
 from hydromt_fiat.components.grid import GridComponent
 from hydromt_fiat.errors import MissingRegionError
@@ -154,6 +155,31 @@ def test_grid_component_clip_no_data(
     ds = component.clip(geom=build_region_small)
     # Assert that there is no output
     assert ds is None
+
+
+def test_grid_component_clip_mask(
+    mock_model: MagicMock,
+    hazard: xr.Dataset,
+):
+    # Set up the component
+    component = GridComponent(model=mock_model)
+    # Setup a triangular region, i.e. not covering all cells in its bounding box
+    region = gpd.GeoDataFrame(
+        geometry=[Polygon([(85710, 444410), (86090, 444410), (85710, 444790)])],
+        crs=28992,
+    )
+
+    # Set data like a dummy
+    component._data = hazard
+    # Assert the current state
+    assert component.data.flood_event.shape == (35, 27)
+
+    # Call the clipping method
+    ds = component.clip(geom=region, buffer=0)
+    # Assert the output, cells outside of the region are masked
+    assert ds.flood_event.shape == (4, 4)
+    assert ds.flood_event.values[0, -1] == -9999
+    assert ds.flood_event.values[-1, 0] != -9999
 
 
 def test_grid_component_clip_inplace(
@@ -321,6 +347,21 @@ def test_grid_component_reproject_nothing(
     assert id_before == id(component.data)
 
 
+def test_grid_component_reproject_no_data(
+    mock_model: MagicMock,
+):
+    # Set up the component
+    component = GridComponent(model=mock_model("grid"))
+    # Assert the current state
+    assert len(component.data.data_vars) == 0
+
+    # Reproject the (non-spatial) data, nothing should happen
+    ds = component.reproject(crs=4326)
+    # Assert the state/ output
+    assert ds is None
+    assert len(component.data.data_vars) == 0
+
+
 def test_grid_component_reproject_like(
     mock_model: MagicMock,
     hazard: xr.Dataset,
@@ -415,6 +456,22 @@ def test_grid_component_reproject_like_nothing(
     # Assert the state/ output
     assert ds is None
     assert id_before == id(component.data)
+
+
+def test_grid_component_reproject_like_no_data(
+    mock_model: MagicMock,
+    hazard: xr.Dataset,
+):
+    # Set up the component
+    component = GridComponent(model=mock_model("grid"))
+    # Assert the current state
+    assert len(component.data.data_vars) == 0
+
+    # Reproject the (non-spatial) data, nothing should happen
+    ds = component.reproject_like(hazard.raster.reproject(dst_crs=4326))
+    # Assert the state/ output
+    assert ds is None
+    assert len(component.data.data_vars) == 0
 
 
 def test_grid_component_reproject_like_errors(

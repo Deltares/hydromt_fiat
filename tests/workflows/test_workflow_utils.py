@@ -1,3 +1,5 @@
+import logging
+
 import pandas as pd
 import pytest
 import xarray as xr
@@ -74,14 +76,19 @@ def test_ensure_dataset_errors(
 
 def test_process_table(
     exposure_cost_table: pd.DataFrame,
+    caplog: pytest.LogCaptureFixture,
 ):
+    caplog.set_level(logging.INFO)
     # Call the function
     cost_table = process_table(
         table=exposure_cost_table,
         column_name=VALUE,
         index_name=COST__TYPE,
-        **{"country": "World"},
+        select="country == 'World'",
     )
+
+    # Assert the logging
+    assert "Selection query 'country == 'World'' returned 1 of" in caplog.text
 
     # Assert the content
     assert isinstance(cost_table, pd.DataFrame)
@@ -107,14 +114,14 @@ def test_process_table_dict(exposure_cost_dict: dict[str, float]):
 def test_process_table_errors(
     exposure_cost_table: pd.DataFrame,
 ):
-    # Select kwargs leave no data
+    # Selection query leaves no data
     with pytest.raises(
         ValueError,
-        match=r"Select kwargs \(\{'country': 'Foo'\}\) resulted in no remaining",
+        match=r"Selection query \(country == 'Foo'\) resulted in no remaining",
     ):
         _ = process_table(
             table=exposure_cost_table,
             column_name=VALUE,
             index_name=COST__TYPE,
-            country="Foo",
+            select="country == 'Foo'",
         )

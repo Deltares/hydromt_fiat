@@ -1,10 +1,14 @@
 """Generic grid-based workflows."""
 
+import logging
+
 import numpy as np
 import xarray as xr
 from hydromt.gis import full_like
 
 __all__ = ["grid_fixed_from_finite"]
+
+logger = logging.getLogger(f"hydromt.{__name__}")
 
 
 def grid_fixed_from_finite(
@@ -25,6 +29,7 @@ def grid_fixed_from_finite(
     xr.DataArray
         The resulting data array.
     """
+    logger.debug(f"Creating a fixed value grid with value {value}")
     # Mask with the nodata value
     mask = data == data.raster.nodata
 

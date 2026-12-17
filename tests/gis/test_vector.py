@@ -1,3 +1,4 @@
+import logging
 import math
 
 import geopandas as gpd
@@ -60,25 +61,27 @@ def test_create_square_vector_grid_unit(
 def test_spatial_dimensions():
     # Call the function
     out = spatial_dimensions(
-        exposure_data=gpd.GeoDataFrame(geometry=[sg.box(0, 0, 1, 1)]),
+        geom_data=gpd.GeoDataFrame(geometry=[sg.box(0, 0, 1, 1)]),
     )
     # Assert the output
     np.testing.assert_array_almost_equal(actual=out, desired=[1], decimal=0)
 
     # Call the function
     out = spatial_dimensions(
-        exposure_data=gpd.GeoDataFrame(geometry=[sg.LineString(((1, 1), (2, 2)))]),
+        geom_data=gpd.GeoDataFrame(geometry=[sg.LineString(((1, 1), (2, 2)))]),
     )
     # Assert the output
     np.testing.assert_array_almost_equal(actual=out, desired=[1.41], decimal=2)
 
 
-def test_spatial_dimensions_crs():
+def test_spatial_dimensions_crs(caplog: pytest.LogCaptureFixture):
+    caplog.set_level(logging.INFO)
     # Call the function
     g = gpd.GeoDataFrame(geometry=[sg.box(0, 0, 1, 1)], crs=4326)
-    out = spatial_dimensions(exposure_data=g)
+    out = spatial_dimensions(geom_data=g)
     # Assert the output
     assert g.crs.to_epsg() == 32631
+    assert "CRS of data was geographic" in caplog.text
     np.testing.assert_array_almost_equal(
         actual=out,
         desired=[12322539176],
@@ -92,7 +95,7 @@ def test_spatial_dimensions_erros():
     with pytest.raises(
         ValueError, match="Point geometries do not have a spatial dimension"
     ):
-        _ = spatial_dimensions(exposure_data=gdf)
+        _ = spatial_dimensions(geom_data=gdf)
 
 
 def test_vectorize(

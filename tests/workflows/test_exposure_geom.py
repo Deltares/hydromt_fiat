@@ -1,3 +1,4 @@
+import logging
 import re
 
 import geopandas as gpd
@@ -312,6 +313,7 @@ impact types ['foo', 'bar']"
 
 def test_exposure_geoms_add_columns(
     buildings_data: gpd.GeoDataFrame,
+    caplog: pytest.LogCaptureFixture,
 ):
     # Assert that the columns are not there
     assert "col1" not in buildings_data
@@ -336,6 +338,12 @@ def test_exposure_geoms_add_columns(
 
     # Assert that mean value is indeed 10
     assert exposure_vector["col1"].mean() == 10
+    assert "Overwriting" not in caplog.text
+
+    # Adding the columns again overwrites them
+    caplog.set_level(logging.INFO)
+    _ = exposure_geoms_add_columns(buildings_data, columns=["col1", "col2"], values=20)
+    assert "Overwriting existing columns: ['col1', 'col2']" in caplog.text
 
 
 def test_exposure_geoms_add_columns_list(

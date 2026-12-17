@@ -85,7 +85,7 @@ class HazardComponent(GridComponent):
         """
         # Check the state
         self.root._assert_read_mode()
-        self._initialize(skip_read=True)
+        self._initialize()
 
         # Sort the filename
         # Hierarchy: 1) signature, 2) config file, 3) default
@@ -237,6 +237,7 @@ class HazardComponent(GridComponent):
         kwargs = {"buffer": 1}
         kwargs.update(read_kwargs or {})
         # Loop over the entries
+        logger.debug(f"Retrieving '{hazard_fname}' from the data catalog")
         hazard_data = self.model.data_catalog.get_rasterdataset(
             hazard_fname,
             geom=self.model.region,
@@ -254,14 +255,17 @@ class HazardComponent(GridComponent):
         )
 
         # Set the data to the hazard grid component
+        logger.info(f"Setting hazard layer '{name}' (expand: {expand})")
         self.set(hazard_grid, expand=expand)
         self.set_attrs(name, hazard_attrs)
 
         # Set the region if not present and defined by the hazard setup
         if self.model.region is not None:
+            logger.info("Model region already set, not derived from hazard data")
             return
 
         # If no region, set it from the hazard data
+        logger.info("Setting the model region from the hazard data")
         region_data = self._region_data if not fancy else vectorize(hazard_grid)
         self.model.set_region(region_data)
 
@@ -300,6 +304,7 @@ class HazardComponent(GridComponent):
         # Assert the existence
         self._assert_entry(hazard_name, spatial=True)
 
+        logger.info(f"Creating fixed hazard layer '{name}' from '{hazard_name}'")
         # Mask the data
         hazard_data = workflows.grid_fixed_from_finite(
             self.data[hazard_name],
@@ -335,6 +340,7 @@ class HazardComponent(GridComponent):
             The return period of the data, needed when the model is set run risk
             calculations. By default None.
         """
+        logger.info(f"Creating settings only hazard layer '{name}'")
         # Directly set in the attributes.
         self.set_attrs(
             name=name,

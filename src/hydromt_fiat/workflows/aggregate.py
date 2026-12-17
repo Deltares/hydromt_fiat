@@ -154,6 +154,7 @@ def aggregate_grid(
 {res} vs {abs(output_data.raster.res[0])} (data)"
         )
 
+    logger.info(f"Aggregating the grid data to a resolution of {res} ({method})")
     # Reproject the data and align
     aggregated = output_data.raster.reproject(
         dst_res=(res, res),

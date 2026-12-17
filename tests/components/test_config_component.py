@@ -61,6 +61,29 @@ def test_config_component_clear(mock_model_geom: MagicMock):
     assert component.data.output_dir == Path(OUTPUT)
 
 
+def test_config_component_data(
+    mock_model: MagicMock,
+    model_data_clipped_path: Path,
+):
+    # Setup the model
+    model = mock_model("geom")
+    # Set it to read mode, with a settings file present
+    type(model).root = PropertyMock(
+        side_effect=lambda: ModelRoot(model_data_clipped_path, mode="r"),
+    )
+    # Setup the component
+    component = ConfigComponent(model)
+    # Assert its data currently none
+    assert component._data is None
+
+    # Call the data property, which does not read
+    component.data
+
+    # Assert nothing was read, despite the settings file
+    assert isinstance(component.data, BaseSettings)
+    assert component.data.hazard is None
+
+
 def test_config_component_read(
     mock_model: MagicMock,
     model_data_clipped_path: Path,

@@ -8,6 +8,7 @@ import pandas as pd
 
 from hydromt_fiat.gis.vector import spatial_dimensions
 from hydromt_fiat.utils import (
+    _INDEX,
     COST__TYPE,
     IMPACT__SUBTYPE,
     MAX,
@@ -25,8 +26,8 @@ def max_value(
     exposure_cost_table: pd.DataFrame,
     impact_type: str,
     vulnerability: pd.DataFrame,
-    per_unit: bool = True,
     exposure_cost_link: pd.DataFrame | None = None,
+    per_unit: bool = True,
 ) -> gpd.GeoDataFrame:
     """Determine maximum monetary damage per object.
 
@@ -51,9 +52,6 @@ def max_value(
         Whether or not the value provided in the cost table are per unit length or per
         unit area. Therefore, if True, the values are multiplied by either the length
         or area of the features. By default True.
-    **select : dict, optional
-        Keyword arguments to select data from the cost table.
-        The key corresponds to the column and the value to value in that column.
 
     Returns
     -------
@@ -68,6 +66,9 @@ def max_value(
 
     # If not cost link table is defined, define it self
     if exposure_cost_link is None:
+        logger.warning(
+            "No cost link table provided, defaulting to the vulnerability object types"
+        )
         exposure_cost_link = pd.DataFrame(
             data={
                 OBJECT__TYPE: vulnerability[OBJECT__TYPE].values,
@@ -105,14 +106,20 @@ def max_value(
     ]
     # Get the valid indices the other way around as well
     valid = np.isin(combined, exposure_cost_table[COST__TYPE])
+    logger.debug(f"Found costs for {valid.sum()} of {valid.size} vulnerability types")
 
     # Link the cost type to the exposure data
     data_or_size = len(exposure_data)  # For size check later
-    exposure_data[COST__TYPE] = exposure_data[[OBJECT__TYPE]].merge(
-        exposure_cost_link,
-        on=OBJECT__TYPE,
-        how="inner",
-    )[COST__TYPE]
+    exposure_data[COST__TYPE] = (
+        exposure_data[[OBJECT__TYPE]]
+        .reset_index(names=_INDEX)
+        .merge(
+            exposure_cost_link,
+            on=OBJECT__TYPE,
+            how="inner",
+        )
+        .set_index(_INDEX)[COST__TYPE]
+    )
 
     # Drop the data that cannnot be linked
     exposure_data = exposure_data.dropna(subset=COST__TYPE)
@@ -192,6 +199,7 @@ def max_value_direct(
     col_name = f"{MAX}_{impact_type}"
     if impact_subtype is not None:
         col_name += f"_{impact_subtype}"
+    logger.info(f"Setting '{col_name}' to {value} (per unit: {per_unit})")
 
     # Add the values and return
     exposure_data.loc[:, col_name] = value * size

@@ -176,6 +176,7 @@ def test_refine_nd_grid_exact(
 def test_refine_nd_grid_max_points(
     interp_axes: list[np.ndarray],
     interp_geometric: Callable[[list[np.ndarray]], np.ndarray],
+    caplog: pytest.LogCaptureFixture,
 ):
     # Call the function with a tolerance that cannot be reached
     refined = refine_nd_grid(
@@ -184,6 +185,7 @@ def test_refine_nd_grid_max_points(
 
     # Assert the number of points is limited
     assert all(len(item) <= 4 for item in refined)
+    assert "Refinement stopped at the maximum of 4 points" in caplog.text
 
 
 def test_bound_monotone_nd():

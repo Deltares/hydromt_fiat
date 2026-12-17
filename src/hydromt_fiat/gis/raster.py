@@ -117,7 +117,9 @@ def merge_rasters(
     """
     # if no grid_like, take the first of the arrays
     if grid_like is None:
+        logger.debug("No grid_like provided, using the first data array")
         grid_like = dataarrays[0]
+    logger.debug(f"Merging {len(dataarrays)} data arrays")
 
     # Set to a dataset as this is need for from_rasterdataset
     if not isinstance(grid_like, xr.Dataset):
@@ -344,6 +346,7 @@ def rasterize(
     """
     if column not in geom.columns:
         raise ValueError(f"'{column}' column not found in exposure geometry data")
+    logger.debug(f"Rasterizing '{column}' (method: {method}, lazy: {lazy})")
 
     temp_nodata = nodata
     if method == "add":

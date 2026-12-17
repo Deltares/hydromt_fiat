@@ -1,10 +1,11 @@
+import gzip
 import tarfile
 import zipfile
 from pathlib import Path
 
 import pytest
 
-from hydromt_fiat.data.unpack import _is_archive, untar, unzip
+from hydromt_fiat.data.unpack import _is_archive, detect_archiver, untar, unzip
 
 
 def test__is_archive(
@@ -62,3 +63,29 @@ def test_unzip_errors(tmp_json):
         zipfile.error, match=f"'{tmp_json.as_posix()}' is not a zip file."
     ):
         unzip(file=tmp_json)
+
+
+def test_detect_archiver(tmp_tarfile: Path, tmp_zipfile: Path):
+    # Call the function with a tar header, offset magic bytes
+    f = detect_archiver(gzip.decompress(tmp_tarfile.read_bytes())[:512])
+    # Assert the output
+    assert f is untar
+
+    # Call the function with a zip header
+    f = detect_archiver(tmp_zipfile.read_bytes()[:512])
+    # Assert the output
+    assert f is unzip
+
+
+def test_detect_archiver_no_archive(tmp_json: Path):
+    # Call the function with data that is not an archive
+    f = detect_archiver(tmp_json.read_bytes())
+    # Assert the output
+    assert f is None
+
+
+def test_detect_archiver_short_header(tmp_tarfile: Path):
+    # The header is too short to contain the (offset) magic bytes
+    f = detect_archiver(gzip.decompress(tmp_tarfile.read_bytes())[:100])
+    # Assert the output
+    assert f is None

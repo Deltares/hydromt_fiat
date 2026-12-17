@@ -14,7 +14,9 @@ def test_max_value(
     exposure_vector_clipped_for_damamge: gpd.GeoDataFrame,
     exposure_cost_table_processed: pd.DataFrame,
     vulnerability_identifiers_df: pd.DataFrame,
+    caplog: pytest.LogCaptureFixture,
 ):
+    caplog.set_level(logging.WARNING)
     # Assert that maximum damage is not already in the dataset
     assert f"{MAX}_{DAMAGE}_structure" not in exposure_vector_clipped_for_damamge
 
@@ -25,6 +27,9 @@ def test_max_value(
         impact_type=DAMAGE,
         vulnerability=vulnerability_identifiers_df,
     )
+
+    # Assert the logging, no link table so the object types are used
+    assert "No cost link table provided" in caplog.text
 
     # Assert the content
     assert f"{MAX}_{DAMAGE}_structure" in exposure_vector
@@ -76,7 +81,33 @@ def test_max_value_link_partial(
 
     # Assert the content
     assert len(exposure_vector) == 8
-    assert int(exposure_vector[f"{MAX}_{DAMAGE}_structure"].mean()) == 822446
+    assert int(exposure_vector[f"{MAX}_{DAMAGE}_structure"].mean()) == 867487
+
+
+def test_max_value_link_index(
+    exposure_vector_clipped_for_damamge: gpd.GeoDataFrame,
+    exposure_cost_table_processed: pd.DataFrame,
+    vulnerability_identifiers_df: pd.DataFrame,
+    exposure_cost_link: pd.DataFrame,
+):
+    # Set a non-default index, in reversed order
+    exposure_vector_clipped_for_damamge.index = range(112, 100, -1)
+    # Remove a row from the linking table
+    exposure_cost_link = exposure_cost_link.drop(2)  # 2 is industrial
+
+    # Call the function
+    exposure_vector = max_value(
+        exposure_data=exposure_vector_clipped_for_damamge,
+        exposure_cost_table=exposure_cost_table_processed,
+        impact_type=DAMAGE,
+        vulnerability=vulnerability_identifiers_df,
+        exposure_cost_link=exposure_cost_link,
+    )
+
+    # Assert the content, the values are linked to the correct objects
+    assert len(exposure_vector) == 8
+    assert exposure_vector.index.isin(range(101, 113)).all()
+    assert int(exposure_vector[f"{MAX}_{DAMAGE}_structure"].mean()) == 867487
 
 
 def test_max_value_geo_crs(
