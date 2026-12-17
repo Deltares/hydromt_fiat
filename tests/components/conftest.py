@@ -144,12 +144,12 @@ def exposure_grid_settings(model_data_clipped_path: Path) -> ExposureGrid:
 def hazard_settings(model_data_clipped_path: Path) -> Hazard:
     return Hazard(
         file=Path(model_data_clipped_path, f"{HAZARD}.nc"),
-        variables=[HazardVariable(name="flood_event", type="water_depth")],
+        variables=[HazardVariable(name="flood_event", type="water_depth", rp=100)],
     )
 
 
 @pytest.fixture(scope="session")
-def vulnerability_settings(model_data_clipped_path: Path) -> Hazard:
+def vulnerability_settings(model_data_clipped_path: Path) -> Vulnerability:
     return Vulnerability(
         file=Path(model_data_clipped_path, f"{CURVES}.nc"),
         variables=[

@@ -14,7 +14,7 @@ from pytest_mock import MockerFixture
 from hydromt_fiat import FIATModel
 from hydromt_fiat.components import ExposureGridComponent
 from hydromt_fiat.errors import MissingRegionError
-from hydromt_fiat.settings.exposure import ExposureGridVariable
+from hydromt_fiat.settings.exposure import ExposureGrid, ExposureGridVariable
 from hydromt_fiat.utils import (
     CATEGORIZED,
     CURVE,
@@ -55,17 +55,17 @@ def test_exposure_grid_component_data(
     # Setup the component
     component = ExposureGridComponent(model=model)
 
-    # Read the data by calling the data property
+    # Call the data property, which does not read
     component.data
 
-    # No config so it wont read anything
+    # Assert nothing was read, despite the settings
     assert isinstance(component.data, xr.Dataset)
     assert len(component.data) == 0
 
 
 def test_exposure_grid_component_read(
     mock_model_read: MagicMock,
-    exposure_grid_settings: ExposureGridVariable,
+    exposure_grid_settings: ExposureGrid,
 ):
     # Setup the model
     model = mock_model_read("grid")
@@ -74,10 +74,10 @@ def test_exposure_grid_component_read(
     # Set the config entry
     component.model.config.data.exposure = exposure_grid_settings
 
-    # Read the data using the signature of the read method
+    # Read the data
     component.read()
 
-    # Read
+    # Assert the output
     assert len(component.data.data_vars) == 7
     assert "industrial_content" in component.data.data_vars
     # Assert the attributes, which are taken from the settings
@@ -102,7 +102,7 @@ def test_exposure_grid_component_read_sig(
     # Assert the output
     assert len(component.data.data_vars) == 7
     assert "industrial_content" in component.data.data_vars
-    # Assert the attributes, which are taken from the settings
+    # Assert the attributes, which are inferred as there are no settings present
     assert set(component.data_attrs) == set(component.data.data_vars)
     assert component.data_attrs["industrial_content"].type == DEFAULT
 

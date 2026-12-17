@@ -34,16 +34,15 @@ def test_hazard_component_empty(
 
 def test_hazard_component_data(
     mock_model_read: MagicMock,
-    hazard_settings: Hazard,
 ):
     # Setup the model
-    model = mock_model_read("geom")
+    model = mock_model_read("geom", settings="settings_geom.toml")
     # Setup the component
     component = HazardComponent(model=model)
     # Assert current state
     assert component._data is None
 
-    # Call data property
+    # Call the data property, which does not read
     component.data
 
     # Assert the state
@@ -70,8 +69,9 @@ def test_hazard_component_read(
     # Assert the state
     assert component._data is not None
     assert len(component.data.data_vars) == 1
-    # Assert the attributes, which are inferred as there are no settings present
+    # Assert the attributes, which are taken from the settings
     assert component.data_attrs["flood_event"].type == WATER__DEPTH
+    assert component.data_attrs["flood_event"].rp == 100
 
 
 def test_hazard_component_read_sig(

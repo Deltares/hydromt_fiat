@@ -191,6 +191,30 @@ def test_region_component_set_union(
     assert isinstance(component.region.geometry[0], MultiPolygon)
 
 
+def test_region_component_data(
+    tmp_path: Path,
+    mocker: MockerFixture,
+    mock_model: MagicMock,
+    build_region: gpd.GeoDataFrame,
+):
+    # Setup the model in read mode
+    model = mock_model("geom")
+    mocker.patch.object(
+        type(model.root),
+        "mode",
+        new_callable=PropertyMock,
+        return_value=ModelMode("r"),
+    )
+    # Write the region gdf to the tmp directory
+    build_region.to_file(Path(tmp_path, f"{REGION}.geojson"))
+    # Setup the component
+    component = RegionComponent(model=model)
+
+    # Call the data property, which does not read
+    assert component.data is None
+    assert component.region is None
+
+
 def test_region_component_read(
     tmp_path: Path,
     mocker: MockerFixture,
