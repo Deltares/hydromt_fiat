@@ -16,6 +16,8 @@ from rasterio import features
 from rasterio.enums import MergeAlg
 
 from hydromt_fiat.gis.raster_utils import force_ns, full
+from hydromt_fiat.gis.vector_utils import get_geometry_type
+from hydromt_fiat.utils import GEOMETRY
 
 __all__ = ["expand_raster_to_bounds"]
 
@@ -149,8 +151,6 @@ def _rasterize_chunk(
     merge_alg: MergeAlg = MergeAlg.add,
 ):
     """Rasterize geometry data into a chunk of the grid."""
-    # Unpack the dims
-
     # Candidate geometries
     found = list(gdf.sindex.intersection(bounds))
 
@@ -281,12 +281,17 @@ def _rasterize_lazy(
             y0 += y_chunks[_m]
             _m += 1
 
+    # Set the coords and dims correctly
+    dims = [None, None]
+    dims[xi] = xdim
+    dims[yi] = ydim
+    coords = {d: da_like[d].values for d in dims}
     # Create the outgoing data array
     dask_array = dar.block(blocks)
     da = xr.DataArray(
         data=dask_array,
-        coords=da_like.coords,
-        dims=da_like.dims,
+        coords=coords,
+        dims=dims,
         name=da_like.name,
         attrs=da_like.attrs,
     )
@@ -305,6 +310,7 @@ def rasterize(
     fill_value: float | int = np.nan,
     all_touched: bool = False,
     method: str = "add",
+    centroid: bool = False,
     lazy: bool = False,
 ) -> xr.DataArray:
     """Rasterize geometrie column value into a data array.
@@ -332,6 +338,9 @@ def rasterize(
     method : str, optional
         The method of which to merge values when rasterizing values into the same
         cell, choose between 'add' and 'replace'. By default 'add'.
+    centroid : bool, optional
+        Whether to rasterize based purely on the centroids of the geometries, this only
+        applies to dataset of which the geometry type is not `point`. By default False.
     lazy: : bool, optional
         Whether to lazily rasterize the data with the help op dask. Normally, even
         with a dask array as data in the dataarray, data is rasterized in memory,
@@ -348,6 +357,12 @@ def rasterize(
         raise ValueError(f"'{column}' column not found in exposure geometry data")
     logger.debug(f"Rasterizing '{column}' (method: {method}, lazy: {lazy})")
 
+    # Check whether centroids are requested
+    if centroid and get_geometry_type(geom) != 0:
+        geom = geom[[column, GEOMETRY]].copy()
+        geom.loc[:, GEOMETRY] = geom.centroid
+
+    # Adjust nodata value based on rasterization method
     temp_nodata = nodata
     if method == "add":
         temp_nodata = 0

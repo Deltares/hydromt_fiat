@@ -29,7 +29,7 @@ src/hydromt_fiat/
   settings/        Pydantic models for the FIAT settings.toml (geom vs. grid variants)
   gis/             Vector/raster helpers (raster.py, vector.py, *_utils.py)
   drivers/         Custom HydroMT drivers + URI resolvers (OSMDriver, resolvers.py)
-  data/            fetch_data() (MinIO download of test/example data), registry.json
+  data/            fetch_data() (S3 bucket download of test/example data), registry.json
 tests/             Mirrors src layout (components/, workflows/, settings/, gis/, drivers/, data/)
                    plus integration/ and system/
 docs/              Sphinx docs (rst); changelog in docs/changelog.rst
@@ -124,7 +124,7 @@ writing CRS to settings. Column and config key names are constants in
 [utils.py](src/hydromt_fiat/utils.py): reuse/extend them instead of inlining string literals.
 
 Test/example data is downloaded by `hydromt_fiat.data.fetch_data(name, cache_dir=...)` from a Deltares
-MinIO bucket (checked against `data/registry.json`), cached in `.cache/` in the repo (tests) or
+S3 bucket (checked against `data/registry.json`), cached in `.cache/` in the repo (tests) or
 `~/.cache/hydromt-fiat`. Tests that need it require network access (`check_connection` in
 `tests/conftest.py` fails or skips on connection errors). Never commit or print the contents of
 `src/hydromt_fiat/data/*.key`.

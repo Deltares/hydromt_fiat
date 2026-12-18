@@ -74,31 +74,28 @@ def test_get_entry_errors(
 def test_assert_remote_hash(registry: dict[str, dict[str, str]]):
     file = "global-data.tar.gz"
     entry = registry[file]
-    # Get the stats from the bucket
-    stat = CLIENT.stat_object(
-        BUCKET,
-        Path(entry[PATH], entry[VERSION], file).as_posix(),
-    )
+    # Get the etag from the bucket
+    etag = CLIENT.head_object(
+        Bucket=BUCKET,
+        Key=Path(entry[PATH], entry[VERSION], file).as_posix(),
+    )["ETag"]
     # Call the function
-    assert_remote_hash(stat=stat, known_hash=entry["hash"])
+    assert_remote_hash(etag=etag, known_hash=entry["hash"])
     # Should just pass
 
 
-@check_connection(error=False)
-def test_assert_remote_hash_errors(registry: dict[str, dict[str, str]]):
-    file = "global-data.tar.gz"
-    entry = registry[file]
-    # Get the stats from the bucket
-    stat = CLIENT.stat_object(
-        BUCKET,
-        Path(entry[PATH], entry[VERSION], file).as_posix(),
-    )
+def test_assert_remote_hash_quoted():
+    # An etag wrapped in double quotes matches the plain hash
+    assert_remote_hash(etag='"abc123"', known_hash="abc123")
+
+
+def test_assert_remote_hash_errors():
     # Call the function with a nonsense hash
     with pytest.raises(
         requests.RequestException,
         match="Requested file does not match the hash from the registry",
     ):
-        assert_remote_hash(stat=stat, known_hash="foo")
+        assert_remote_hash(etag='"abc123"', known_hash="foo")
 
 
 def test_check_local_hash(registry: dict[str, dict[str, str]]):

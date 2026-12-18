@@ -26,10 +26,9 @@ Attribution
 HydroMT-FIAT relies on these excellent libraries:
 
 - affine
+- boto3
 - geopandas
 - hydromt
-- lz4
-- minio
 - numpy
 - osmnx
 - pandas

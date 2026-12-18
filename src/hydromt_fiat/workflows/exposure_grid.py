@@ -369,6 +369,7 @@ def exposure_grid_from_geometries(
     ds_like: xr.DataArray | xr.Dataset,
     *,
     method: str = "add",
+    centroid: bool = False,
 ) -> xr.DataArray:
     """Create exposure grid data from geometry data.
 
@@ -389,6 +390,9 @@ def exposure_grid_from_geometries(
     method : str, optional
         The method of which to merge values when rasterizing values into the same
         cell, choose between 'add' and 'replace'. By default 'add'.
+    centroid : bool, optional
+        Whether to rasterize based purely on the centroids of the geometries, this only
+        applies to dataset of which the geometry type is not `point`. By default False.
 
     Returns
     -------
@@ -401,6 +405,8 @@ def exposure_grid_from_geometries(
         column=column,
         ds_like=ds_like,
         method=method,
+        centroid=centroid,
+        lazy=True,
     )
     da.name = VALUE
 
