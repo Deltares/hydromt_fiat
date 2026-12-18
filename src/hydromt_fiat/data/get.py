@@ -141,14 +141,15 @@ def download_from_s3(
     """
     key = Path(entry[PATH], entry[VERSION], file).as_posix()
     # Checking for the remote hash match
+    # ExpectedBucketOwner is AWS-specific; this is a private non-AWS endpoint
     assert_remote_hash(
-        CLIENT.head_object(Bucket=BUCKET, Key=key)["ETag"],
+        CLIENT.head_object(Bucket=BUCKET, Key=key)["ETag"],  # NOSONAR
         known_hash=entry[HASHKEY],
     )
 
     logger.info(f"Downloading {file}..")
     logger.info(f"Writing file to '{write_path.as_posix()}'")
-    CLIENT.download_file(BUCKET, key, write_path.as_posix())
+    CLIENT.download_file(BUCKET, key, write_path.as_posix())  # NOSONAR
 
 
 def fetch_data(
