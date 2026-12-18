@@ -482,6 +482,7 @@ class ExposureGridComponent(GridComponent):
         *,
         name: str | None = None,
         method: str = "add",
+        centroid: bool = False,
         read_kwargs: dict[str, Any] | None = None,
         select: str | None = None,
     ) -> None:
@@ -507,6 +508,10 @@ class ExposureGridComponent(GridComponent):
         method : str, optional
             The method of which to merge values when rasterizing values into the same
             cell, choose between 'add' and 'replace'. By default 'add'.
+        centroid : bool, optional
+            Whether to rasterize based purely on the centroids of the geometries,
+            this only applies to dataset of which the geometry type is not `point`.
+            By default False.
         read_kwargs : dict[str, Any] | None, optional
             Optional keyword arguments for reading the `exposure_fname` data.
             These arguments are passed to the HydroMT
@@ -551,6 +556,7 @@ either use `create_grid` to create purely the grid definition or other create me
             vulnerability=vulnerability,
             ds_like=self.like,
             method=method,
+            centroid=centroid,
         )
 
         # Set the data

@@ -22,6 +22,7 @@ Added
 Changed
 -------
 - A ``risk`` model requires a return period (``rp``) for every hazard variable.
+- Data is now downloaded from the s3 bucket with ``boto3`` instead of ``minio``.
 
 Removed
 -------

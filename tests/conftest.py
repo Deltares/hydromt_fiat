@@ -8,6 +8,7 @@ import geopandas as gpd
 import pandas as pd
 import pytest
 import xarray as xr
+from botocore.exceptions import BotoCoreError, ClientError
 from hydromt import DataCatalog
 from hydromt.gis import full_from_transform
 from hydromt.readers import open_nc
@@ -28,7 +29,13 @@ def check_connection(error: bool = True):
         def inner(*args, **kwargs):
             try:
                 r = fn(*args, **kwargs)
-            except (HTTPError, OSError, RequestException) as e:
+            except (
+                HTTPError,
+                OSError,
+                RequestException,
+                BotoCoreError,
+                ClientError,
+            ) as e:
                 if not error:
                     pytest.skip(reason="Connection timeout..")
                     return
