@@ -58,6 +58,7 @@ def infer_exposure_grid_attrs(
         The attributes.
     """
     attrs = {}
+    logger.debug(f"Inferring exposure grid attributes of: {list(data.data_vars)}")
     # First really set a default inferred guess
     for var in data.data_vars:
         type = DEFAULT
@@ -172,6 +173,7 @@ defaulting to the name of the exposure layer"
 
     # Reproject if a grid_like is defined
     if grid_like is not None:
+        logger.info("Reprojecting the exposure data to the existing exposure grid")
         exposure_data = exposure_data.raster.reproject_like(other=grid_like)
 
     return exposure_data, attrs
@@ -239,6 +241,7 @@ def exposure_grid_categorized_setup(
 
     # Reproject if a grid_like is defined
     if grid_like is not None:
+        logger.info("Reprojecting the exposure data to the existing exposure grid")
         exposure_data = exposure_data.raster.reproject_like(other=grid_like)
 
     return exposure_data
@@ -366,6 +369,7 @@ def exposure_grid_from_geometries(
     ds_like: xr.DataArray | xr.Dataset,
     *,
     method: str = "add",
+    centroid: bool = False,
 ) -> xr.DataArray:
     """Create exposure grid data from geometry data.
 
@@ -386,17 +390,23 @@ def exposure_grid_from_geometries(
     method : str, optional
         The method of which to merge values when rasterizing values into the same
         cell, choose between 'add' and 'replace'. By default 'add'.
+    centroid : bool, optional
+        Whether to rasterize based purely on the centroids of the geometries, this only
+        applies to dataset of which the geometry type is not `point`. By default False.
 
     Returns
     -------
     xr.DataArray
         The resulting array with burned in values.
     """
+    logger.info(f"Rasterizing '{column}' of the exposure geometries (method: {method})")
     da = rasterize(
         geom=exposure_data,
         column=column,
         ds_like=ds_like,
         method=method,
+        centroid=centroid,
+        lazy=True,
     )
     da.name = VALUE
 

@@ -1,3 +1,4 @@
+import logging
 from pathlib import Path
 
 import geopandas as gpd
@@ -5,6 +6,7 @@ import pandas as pd
 import pytest
 import xarray as xr
 from hydromt.model.mode import ModelMode
+from shapely.geometry import MultiPolygon, Polygon
 
 from hydromt_fiat import FIATModel
 from hydromt_fiat.components import (
@@ -164,6 +166,7 @@ def test_model_clear(  # Dont like this too much, as it is a bit of an integrati
 
 
 def test_model_clip(  # Dont like this too much, as it is a bit of an integration test
+    caplog: pytest.LogCaptureFixture,
     tmp_path: Path,
     build_region: gpd.GeoDataFrame,
     build_region_small: gpd.GeoDataFrame,
@@ -171,6 +174,7 @@ def test_model_clip(  # Dont like this too much, as it is a bit of an integratio
     exposure_grid: xr.Dataset,
     hazard: xr.Dataset,
 ):
+    caplog.set_level(logging.INFO)
     # Setup the model
     model = FIATModel(tmp_path, mode="w")
 
@@ -191,6 +195,9 @@ def test_model_clip(  # Dont like this too much, as it is a bit of an integratio
 
     # Call the clip function
     model.clip(region=build_region_small)
+    # Assert the logging, with the bounding box and crs of the new region
+    assert "Clipping FIAT model with geometry with bbox [" in caplog.text
+    assert "in crs 'EPSG:4326'" in caplog.text
     # Assert the state after
     assert model.region.crs.to_epsg() == 4326
     assert model.exposure_geoms.data["foo"].shape[0] == 12
@@ -360,6 +367,28 @@ def test_model_set_region_from_gdf(tmp_path: Path, build_region: gpd.GeoDataFram
     assert model.region is not None
     assert isinstance(model.region, gpd.GeoDataFrame)
     assert len(model.region) == 1
+
+
+def test_model_set_region_union(
+    tmp_path: Path,
+    box_geometry: gpd.GeoDataFrame,
+    build_region: gpd.GeoDataFrame,
+):
+    # Setup the model
+    model = FIATModel(tmp_path, mode="w")
+    model.set_region(region=build_region)
+    assert isinstance(model.region.geometry[0], Polygon)
+
+    # Replace the region by default
+    model.set_region(region=box_geometry)
+    assert len(model.region) == 1
+    assert isinstance(model.region.geometry[0], Polygon)
+    assert model.region.geometry[0].equals(box_geometry.geometry[0])
+
+    # Set the region with a union
+    model.set_region(region=build_region, union=True)
+    assert len(model.region) == 1
+    assert isinstance(model.region.geometry[0], MultiPolygon)
 
 
 def test_model_set_region_error(tmp_path: Path):

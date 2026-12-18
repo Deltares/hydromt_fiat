@@ -8,9 +8,11 @@ import pytest
 from pydantic import ValidationError
 from pyproj.crs import CRS
 from pytest_mock import MockerFixture
+from shapely.geometry import box
 
 from hydromt_fiat import FIATModel
 from hydromt_fiat.components.geom import GeomsComponent
+from hydromt_fiat.settings.exposure import ExposureGeometryVariable
 from hydromt_fiat.settings.variables import Variable
 
 # Overwrite the abstractmethods to be able to initialize it
@@ -165,6 +167,40 @@ def test_geom_component_clip_no_data(
     assert ds is None
 
 
+def test_geom_component_clip_contains(
+    mock_model: MagicMock,
+    exposure_vector: gpd.GeoDataFrame,
+):
+    # Set up the component
+    component = GeomsComponent(model=mock_model)
+    # Setup a region that cuts through some of the geometries
+    bounds_a = exposure_vector.geometry[61].bounds
+    bounds_b = exposure_vector.geometry[63].bounds
+    region = gpd.GeoDataFrame(
+        geometry=[
+            box(
+                min(bounds_a[0], bounds_b[0]) - 1,
+                min(bounds_a[1], bounds_b[1]) - 1,
+                (bounds_b[0] + bounds_b[2]) / 2,
+                max(bounds_a[3], bounds_b[3]) + 1,
+            )
+        ],
+        crs=exposure_vector.crs,
+    )
+
+    # Set data like a dummy
+    component._data = {"foo": exposure_vector}
+    # Assert that more geometries intersect the region than are contained by it
+    assert exposure_vector.intersects(region.geometry[0]).sum() == 3
+
+    # Call the clipping method
+    ds = component.clip(geom=region)
+    # Assert that only geometries fully within the region are kept, and not cut
+    assert ds["foo"].shape[0] == 1
+    assert ds["foo"].index.tolist() == [61]
+    assert ds["foo"].geometry.equals(exposure_vector.geometry[[61]])
+
+
 def test_geom_component_clip_inplace(
     mock_model: MagicMock,
     build_region_small: gpd.GeoDataFrame,
@@ -202,6 +238,8 @@ def test_geom_component_query(
     # Assert the state after
     assert component.data["foo"].shape[0] == 5
     assert component.data["foo"]["object_id"].max() == 4
+    # Assert the index is reset
+    assert component.data["foo"].index.tolist() == [0, 1, 2, 3, 4]
 
 
 def test_geom_component_query_errors(
@@ -336,6 +374,53 @@ def test_geom_component_sample_method(
     )
 
 
+def test_geom_component_sample_fill_value(
+    model_with_region: FIATModel,
+    exposure_vector_clipped: gpd.GeoDataFrame,
+):
+    # Set up the component
+    component = GeomsComponent(model=model_with_region)
+
+    # Set data like a dummy
+    component._data = {"foo": exposure_vector_clipped}
+
+    # Call the sample method with a selection and a fill value
+    component.sample(
+        geom_name="foo",
+        grid_fname="flood_event",
+        column_name="depth",
+        select="object_type == 'industrial'",
+        fill_value=-1,
+    )
+    # Assert the state after, the not selected geometries are filled
+    selected = component.data["foo"]["object_type"] == "industrial"
+    assert (component.data["foo"].loc[~selected, "depth"] == -1).all()
+    assert (component.data["foo"].loc[selected, "depth"] != -1).all()
+
+
+def test_geom_component_sample_select(
+    model_with_region: FIATModel,
+    exposure_vector_clipped: gpd.GeoDataFrame,
+):
+    # Set up the component
+    component = GeomsComponent(model=model_with_region)
+
+    # Set data like a dummy
+    component._data = {"foo": exposure_vector_clipped}
+
+    # Call the sample method with a selection
+    component.sample(
+        geom_name="foo",
+        grid_fname="flood_event",
+        column_name="depth",
+        select="object_type == 'industrial'",
+    )
+    # Assert the state after, only the selected geometries are sampled
+    selected = component.data["foo"]["object_type"] == "industrial"
+    assert selected.sum() == 4
+    assert component.data["foo"].loc[selected, "depth"].notna().all()
+
+
 def test_geom_component_sample_errors(
     model_with_region: FIATModel,
 ):
@@ -442,6 +527,28 @@ def test_geom_component_set_attrs(
     # Assert the state
     assert len(component.data_attrs) == 1
     assert component.data_attrs["ds1"] is previous
+
+
+def test_geom_component_set_attrs_update_append(
+    mocker: MockerFixture,
+    mock_model: MagicMock,
+):
+    # Setup the component, with a variable settings class that holds a list
+    mocker.patch.object(GeomsComponent, "_variable", ExposureGeometryVariable)
+    component = GeomsComponent(model=mock_model("geom"))
+    component.set_attrs("ds1", {"vulnerability": "default"})
+    assert component.data_attrs["ds1"].impact_type == ["damage"]
+
+    # Update the entry with another impact type
+    component.set_attrs("ds1", {"impact_type": ["affected"]}, update=True)
+
+    # Assert the state, the list is extended instead of replaced
+    assert component.data_attrs["ds1"].impact_type == ["damage", "affected"]
+    assert component.data_attrs["ds1"].vulnerability == "default"
+
+    # Without update the entry is replaced altogether
+    component.set_attrs("ds1", {"vulnerability": "default"})
+    assert component.data_attrs["ds1"].impact_type == ["damage"]
 
 
 def test_geom_component_set_attrs_errors(

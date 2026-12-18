@@ -14,7 +14,7 @@ from pytest_mock import MockerFixture
 from hydromt_fiat import FIATModel
 from hydromt_fiat.components import ExposureGridComponent
 from hydromt_fiat.errors import MissingRegionError
-from hydromt_fiat.settings.exposure import ExposureGridVariable
+from hydromt_fiat.settings.exposure import ExposureGrid, ExposureGridVariable
 from hydromt_fiat.utils import (
     CATEGORIZED,
     CURVE,
@@ -47,7 +47,7 @@ def test_exposure_grid_component_empty(
     assert isinstance(component.data, xr.Dataset)
 
 
-def test_exposure_grid_component_read(
+def test_exposure_grid_component_data(
     mock_model_read: MagicMock,
 ):
     # Setup the model
@@ -55,10 +55,29 @@ def test_exposure_grid_component_read(
     # Setup the component
     component = ExposureGridComponent(model=model)
 
-    # Read the data by calling the data property
+    # Call the data property, which does not read
     component.data
 
-    # No config so it wont read anything
+    # Assert nothing was read, despite the settings
+    assert isinstance(component.data, xr.Dataset)
+    assert len(component.data) == 0
+
+
+def test_exposure_grid_component_read(
+    mock_model_read: MagicMock,
+    exposure_grid_settings: ExposureGrid,
+):
+    # Setup the model
+    model = mock_model_read("grid")
+    # Setup the component
+    component = ExposureGridComponent(model=model)
+    # Set the config entry
+    component.model.config.data.exposure = exposure_grid_settings
+
+    # Read the data
+    component.read()
+
+    # Assert the output
     assert len(component.data.data_vars) == 7
     assert "industrial_content" in component.data.data_vars
     # Assert the attributes, which are taken from the settings
@@ -80,7 +99,7 @@ def test_exposure_grid_component_read_sig(
     # Read the data using the signature of the read method
     component.read(f"{EXPOSURE}/spatial.nc")
 
-    # No config so it wont read anything
+    # Assert the output
     assert len(component.data.data_vars) == 7
     assert "industrial_content" in component.data.data_vars
     # Assert the attributes, which are inferred as there are no settings present
@@ -658,7 +677,7 @@ def test_exposure_grid_component_create_from_geom(
         column="max_damage_structure",
         curve="commercial_structure",
         name="commercial_structure",
-        **{"object_type": "commercial"},
+        select="object_type == 'commercial'",
     )
 
     # Assert the outout
@@ -682,7 +701,7 @@ def test_exposure_grid_component_create_from_geom_name(
         curve="commercial_structure",
         name="commercial_structure",
         vulnerability_name="custom",
-        **{"object_type": "commercial"},
+        select="object_type == 'commercial'",
     )
 
     # Assert the outout

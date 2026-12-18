@@ -186,24 +186,31 @@ the method requires '{type}'"
 
         Does not read model results.
         """
+        logger.info("Reading the FIAT model")
         components = [item for item in self.components.values() if item._build]
         for component in components:
+            logger.debug(f"Reading the '{component.name_in_model}' component")
             component.read()
 
     @hydromt_step
     def read_output(self) -> None:
         """Read the FIAT model outputs (results)."""
+        logger.info("Reading the FIAT model output")
         components = [item for item in self.components.values() if not item._build]
         for component in components:
+            logger.debug(f"Reading the '{component.name_in_model}' component")
             component.read()
 
     @hydromt_step
     def write(self, **write_kwargs) -> None:
         """Write the FIAT model."""
+        logger.info(f"Writing the FIAT model to '{self.root.path.as_posix()}'")
         names = [item.name_in_model for item in self.components.values() if item._build]
         names.remove(CONFIG)
         for name in names:
+            logger.debug(f"Writing the '{name}' component")
             self.components[name].write(**(write_kwargs.get(name) or {}))
+        logger.debug(f"Writing the '{CONFIG}' component")
         self.config.write(**(write_kwargs.get(CONFIG) or {}))
 
     ## Mutating methods
@@ -214,6 +221,7 @@ the method requires '{type}'"
         All data from the components are deleted.
         The region is deleted.
         """
+        logger.info("Clearing the FIAT model")
         for component in self.components.values():
             component.clear()
 
@@ -233,14 +241,17 @@ the method requires '{type}'"
             file or a geopandas GeoDataFrame.
         """
         # First update the region to the new region, thereby replace
-        self.set_region(region, replace=True)
+        self.set_region(region, union=False)
+        bbox_fstr = [round(float(item), 3) for item in self.region.total_bounds]
         logger.info(
-            f"Clipping FIAT model with geometry with bbox {self.region.total_bounds}"
+            f"Clipping FIAT model with geometry with bbox {bbox_fstr} "
+            f"in crs '{crs_representation(self.region.crs)}'"
         )
         # Call the clip methods of the spatial components
         for name, component in self.components.items():
             if not isinstance(component, SpatialModelComponent) or name == REGION:
                 continue
+            logger.debug(f"Clipping the '{name}' component")
             component.clip(self.region, inplace=True)
 
     @hydromt_step
@@ -266,6 +277,7 @@ the method requires '{type}'"
         write : bool, optional
             If True, also writes the model to the new directory. By Default False.
         """
+        logger.info(f"Moving the FIAT model to '{Path(root).as_posix()}'")
         self.root.set(path=root, mode="w+")
         if write:
             self.write()
@@ -293,9 +305,10 @@ the method requires '{type}'"
             crs = CRS.from_user_input(crs)
         logger.info(f"Reprojecting the model to crs: {crs_representation(crs)}")
         # Call the reproject methods of the spatial components
-        for _, component in self.components.items():
+        for name, component in self.components.items():
             if not isinstance(component, SpatialModelComponent):
                 continue
+            logger.debug(f"Reprojecting the '{name}' component")
             component.reproject(crs, inplace=True)
 
     ## Set methods
@@ -320,7 +333,7 @@ the method requires '{type}'"
     def set_region(
         self,
         region: Path | str | gpd.GeoDataFrame,
-        replace: bool = False,
+        union: bool = False,
     ) -> None:
         """Set the region of the FIAT model.
 
@@ -329,8 +342,8 @@ the method requires '{type}'"
         region : Path | str | gpd.GeoDataFrame
             Path to the region vector file or a loaded vector file that takes the form
             of a geopandas GeoDataFrame.
-        replace : bool, optional
-            If False, a union is created between provided and existing geometries.
+        union : bool, optional
+            If True, a union is created between provided and existing geometries.
             By default False.
         """
         if isinstance(region, (Path, str)):
@@ -340,6 +353,7 @@ the method requires '{type}'"
                 raise FileNotFoundError(region.as_posix())
             geom = gpd.read_file(region)
         elif isinstance(region, gpd.GeoDataFrame):
+            logger.info("Setting region from the provided geometry data")
             geom = region
         else:
             raise TypeError(
@@ -347,7 +361,7 @@ the method requires '{type}'"
 `gpd.GeoDataframe` or `Path`/ `str`"
             )
         # Set the region in the region component
-        self.components[REGION].set(geom, replace=replace)
+        self.components[REGION].set(geom, union=union)
 
     @hydromt_step
     def set_risk(self, risk: bool) -> None:
@@ -386,8 +400,9 @@ the method requires '{type}'"
             The type of model.
         """
         if self.type == type:
+            logger.debug(f"Model type already set to '{type}'")
             return
-        logger.info(f"Settings model type to: '{type}'")
+        logger.info(f"Setting model type to: '{type}'")
         # Get the model settings minus type and exposure
         settings_dict = self.config.data.to_dict()
         settings_dict.pop(TYPE, None)

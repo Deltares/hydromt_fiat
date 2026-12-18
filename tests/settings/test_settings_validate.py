@@ -11,6 +11,7 @@ from hydromt_fiat.settings.exposure import (
 )
 from hydromt_fiat.settings.file import FileContext, InputFileModel, OutputFileModel
 from hydromt_fiat.settings.hazard import Hazard, HazardVariable
+from hydromt_fiat.settings.variables import GridVariable
 from hydromt_fiat.settings.vulnerability import Vulnerability
 
 
@@ -39,6 +40,34 @@ def test_validate_exposure_geometry():
     exposure = ExposureGeometry(file="f.fgb", variables={"vulnerability": "default"})
     # Assert the vulnerability
     assert exposure.variables.vulnerability == "default"
+
+
+@pytest.mark.parametrize(
+    "entry",
+    [
+        {},
+        {"nodata": -9999},
+        {"reduce": "max"},
+        {"reduce": {"time": "mean", "layer": 0}},
+    ],
+)
+def test_validate_grid_variable(entry: dict):
+    # Setup the variables, both inheriting from the grid variable
+    hazard = HazardVariable(name="d", type="water_depth", **entry)
+    exposure = ExposureGridVariable(name="e", type="values", **entry)
+
+    # Assert the entries, which default to None
+    for var in [hazard, exposure]:
+        assert var.nodata == entry.get("nodata")
+        assert var.reduce == entry.get("reduce")
+
+
+def test_validate_grid_variable_errors():
+    # Assert the invalid type of fields
+    with pytest.raises(ValidationError):
+        GridVariable(name="v", nodata="foo")
+    with pytest.raises(ValidationError):
+        GridVariable(name="v", reduce=1)
 
 
 @pytest.mark.parametrize(

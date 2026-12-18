@@ -165,8 +165,8 @@ def test_region_component_set_replace(
     component.set(build_region)
     assert isinstance(component.region.geometry[0], Polygon)
 
-    # Add a polygon that will enter a union with the current region
-    component.set(box_geometry, replace=True)
+    # Add a polygon that will replace the current region
+    component.set(box_geometry, union=False)
 
     # Assert
     assert len(component.data) == 1
@@ -184,11 +184,37 @@ def test_region_component_set_union(
     assert isinstance(component.region.geometry[0], Polygon)
 
     # Add a polygon that will enter a union with the current region
-    component.set(box_geometry)
+    component.set(box_geometry, union=True)
 
     # Assert
+    assert isinstance(component.data, gpd.GeoDataFrame)
+    assert len(component.data.columns) == 1
     assert len(component.data) == 1
     assert isinstance(component.region.geometry[0], MultiPolygon)
+
+
+def test_region_component_data(
+    tmp_path: Path,
+    mocker: MockerFixture,
+    mock_model: MagicMock,
+    build_region: gpd.GeoDataFrame,
+):
+    # Setup the model in read mode
+    model = mock_model("geom")
+    mocker.patch.object(
+        type(model.root),
+        "mode",
+        new_callable=PropertyMock,
+        return_value=ModelMode("r"),
+    )
+    # Write the region gdf to the tmp directory
+    build_region.to_file(Path(tmp_path, f"{REGION}.geojson"))
+    # Setup the component
+    component = RegionComponent(model=model)
+
+    # Call the data property, which does not read
+    assert component.data is None
+    assert component.region is None
 
 
 def test_region_component_read(

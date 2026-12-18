@@ -38,6 +38,7 @@ def infer_hazard_attrs(
         The attributes.
     """
     attrs = {}
+    logger.debug(f"Inferring hazard attributes of: {list(data.data_vars)}")
     # First really set a default inferred guess
     for var in data.data_vars:
         # Update the attributes
@@ -93,6 +94,7 @@ def hazard_setup(
     hazard_data = hazard_data.raster.mask_nodata()
     # Check for unit
     conversion = standard_unit(unit)
+    logger.info(f"Converting from '{unit}' with a factor of {conversion.magnitude}")
     hazard_data *= conversion.magnitude
 
     attrs: dict[str, Any] = {
@@ -108,6 +110,7 @@ def hazard_setup(
 
     # Reproject to gridlike
     if grid_like is not None:
+        logger.info("Reprojecting the hazard data to the existing hazard grid")
         hazard_data = hazard_data.raster.reproject_like(other=grid_like)
 
     # Return the dataset

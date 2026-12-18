@@ -36,21 +36,23 @@ readme = "README.rst"
 requires-python = ">=3.12"
 dependencies = [
     "affine",
+    "boto3",
     "certifi>=2026.10.23",
     "geopandas",
-    "hydromt>=1.4.1",
-    "minio",
+    "hydromt>=1.5.0rc2",
     "numpy",
     "osmnx",
     "pandas",
     "pint",
     "pydantic",
     "pyproj",
+    "pyquadkey2",
     "rasterio",
     "requests",
     "scipy>=1.14",
     "shapely",
     "tomlkit",
+    "tqdm",
     "xarray",
 ]
 

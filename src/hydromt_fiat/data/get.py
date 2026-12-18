@@ -1,4 +1,4 @@
-"""Download data from minio s3 bucket."""
+"""Download data from an s3 bucket."""
 
 import json
 import logging
@@ -6,9 +6,9 @@ import os
 from pathlib import Path
 from typing import Any
 
+import boto3
 import requests
-import urllib3
-from minio import Minio, datatypes
+from botocore.config import Config
 
 from hydromt_fiat.data.unpack import _is_archive, untar, unzip
 from hydromt_fiat.data.utils import file_hash
@@ -32,20 +32,20 @@ with open(Path(LIB_DATA_DIR, "secret.key"), "r") as reader:
     SECRET_KEY = reader.read().strip()
 
 # Client
-HTTPS_CLIENT = urllib3.PoolManager(
-    timeout=urllib3.Timeout(
-        connect=10.0,  # max time to establish connection
-        read=300.0,  # max time to read response
+CLIENT = boto3.client(
+    "s3",
+    endpoint_url=f"https://{ENDPOINT}",
+    aws_access_key_id=ACCESS_KEY,
+    aws_secret_access_key=SECRET_KEY,
+    region_name="eu-west-1",
+    config=Config(
+        connect_timeout=10,  # max time to establish connection
+        read_timeout=300,  # max time to read response
+        retries={"max_attempts": 0},
+        # Non-AWS s3 providers do not always support the default checksums
+        request_checksum_calculation="when_required",
+        response_checksum_validation="when_required",
     ),
-    retries=False,
-)
-CLIENT = Minio(
-    endpoint=ENDPOINT,
-    access_key=ACCESS_KEY,
-    secret_key=SECRET_KEY,
-    http_client=HTTPS_CLIENT,
-    secure=True,
-    region="eu-west-1",
 )
 # Unpack dictionary
 UNPACK = {
@@ -87,14 +87,15 @@ def get_entry(
 
 
 def assert_remote_hash(
-    stat: datatypes.Object,
+    etag: str,
     known_hash: str,
 ) -> None:
     """Check remote hash match.
 
     Done between the file in the bucket in the known hash from the registry.
     """
-    if stat.etag != known_hash:
+    # The etag is returned wrapped in double quotes
+    if etag.strip('"') != known_hash:
         raise requests.RequestException(
             "Requested file does not match the hash from the registry",
         )
@@ -122,12 +123,12 @@ with correct hash"
     return flag
 
 
-def download(
+def download_from_s3(
     file: str,
     entry: dict[str, str],
     write_path: Path,
 ):
-    """Download data from the minio bucket.
+    """Download data from the s3 bucket.
 
     Parameters
     ----------
@@ -138,30 +139,17 @@ def download(
     write_path : Path
         The path to which to write the file.
     """
+    key = Path(entry[PATH], entry[VERSION], file).as_posix()
     # Checking for the remote hash match
+    # ExpectedBucketOwner is AWS-specific; this is a private non-AWS endpoint
     assert_remote_hash(
-        CLIENT.stat_object(
-            BUCKET,
-            Path(entry[PATH], entry[VERSION], file).as_posix(),
-        ),
+        CLIENT.head_object(Bucket=BUCKET, Key=key)["ETag"],  # NOSONAR
         known_hash=entry[HASHKEY],
     )
 
     logger.info(f"Downloading {file}..")
-    # Get and write the as a stream from the bucket
-    respone = CLIENT.get_object(
-        BUCKET,
-        Path(entry[PATH], entry[VERSION], file).as_posix(),
-    )
     logger.info(f"Writing file to '{write_path.as_posix()}'")
-    # Read chunks of the data and write those chunks
-    with open(write_path, "wb") as writer:
-        for chunk in respone.stream(50 * 1024**2):
-            writer.write(chunk)
-
-    # Close off
-    respone.close()
-    respone.release_conn()
+    CLIENT.download_file(BUCKET, key, write_path.as_posix())  # NOSONAR
 
 
 def fetch_data(
@@ -221,7 +209,7 @@ def fetch_data(
     ):
         logger.info("File not locally cached, trying to download")
         # If not, download
-        download(
+        download_from_s3(
             file=file,
             entry=entry,
             write_path=write_path,

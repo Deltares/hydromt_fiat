@@ -15,6 +15,7 @@ from pydantic import BaseModel
 from pyproj.crs import CRS
 
 from hydromt_fiat import workflows
+from hydromt_fiat.settings.base import BaseModelF
 from hydromt_fiat.utils import NAME
 
 __all__ = ["GeomsComponent"]
@@ -35,7 +36,7 @@ class GeomsComponent(SpatialModelComponent):
         region_component: str | None = None,
     ):
         self._data: dict[str, gpd.GeoDataFrame] | None = None
-        self._data_attrs: dict[str, BaseModel] | None = None
+        self._data_attrs: dict[str, BaseModelF] | None = None
         super().__init__(
             model=model,
             region_component=region_component,
@@ -57,17 +58,12 @@ class GeomsComponent(SpatialModelComponent):
 i.e. a GeoDataFrame or run the appropriate `create` method with '{name}' as input"
             )
 
-    def _initialize(
-        self,
-        skip_read: bool = False,
-    ) -> None:
+    def _initialize(self) -> None:
         """Initialize geoms data structure (dict)."""
         if self._data_attrs is None:
             self._data_attrs = {}
         if self._data is None:
             self._data = {}
-            if self.root.is_reading_mode() and not skip_read:
-                self.read()
 
     ## Properties
     @property
@@ -98,7 +94,7 @@ i.e. a GeoDataFrame or run the appropriate `create` method with '{name}' as inpu
         return self._data
 
     @property
-    def data_attrs(self) -> dict[str, BaseModel]:
+    def data_attrs(self) -> dict[str, BaseModelF]:
         """Return the data variables/ settings."""
         if self._data_attrs is None:
             self._initialize()
@@ -120,9 +116,10 @@ i.e. a GeoDataFrame or run the appropriate `create` method with '{name}' as inpu
     @hydromt_step
     def clear(self) -> None:
         """Clear the geometry data."""
+        logger.debug(f"Clearing the data of {self.__class__.__name__}")
         self._data = None
         self._data_attrs = None
-        self._initialize(skip_read=True)
+        self._initialize()
 
     @hydromt_step
     def clip(
@@ -149,6 +146,7 @@ i.e. a GeoDataFrame or run the appropriate `create` method with '{name}' as inpu
         """
         data = {}
         if len(self.data) == 0:
+            logger.debug(f"No data in {self.__class__.__name__}, skip clipping")
             return None
 
         logger.info(f"Clipping data of {self.__class__.__name__}")
@@ -156,7 +154,13 @@ i.e. a GeoDataFrame or run the appropriate `create` method with '{name}' as inpu
         for key, gdf in self.data.items():
             if geom.crs and gdf.crs and gdf.crs != geom.crs:
                 geom = geom.to_crs(gdf.crs)
-            data[key] = gdf.clip(geom)
+            # Based on a spatial index query
+            idxs = gdf.sindex.query(
+                geom.geometry,
+                predicate="contains",
+                output_format="dense",
+            )
+            data[key] = gdf[idxs]
         # If inplace is true, just set the new data and return None
         if inplace:
             self._data = data
@@ -185,7 +189,8 @@ i.e. a GeoDataFrame or run the appropriate `create` method with '{name}' as inpu
         self._assert_entry(geom_name)
 
         # Query the data
-        geom_data = self.data[geom_name].query(query)
+        logger.info(f"Querying '{geom_name}' with: '{query}'")
+        geom_data = self.data[geom_name].query(query).reset_index(drop=True)
 
         # Set the data
         self.set(geom_data, name=geom_name, replace=False)
@@ -213,6 +218,7 @@ i.e. a GeoDataFrame or run the appropriate `create` method with '{name}' as inpu
         """
         # If there is no data
         if len(self.data) == 0:
+            logger.debug(f"No data in {self.__class__.__name__}, skip reprojecting")
             return None
 
         logger.info(f"Reproject data in {self.__class__.__name__}")
@@ -226,8 +232,10 @@ i.e. a GeoDataFrame or run the appropriate `create` method with '{name}' as inpu
             # If no crs, cant reproject
             # If equal, do nothing
             if gdf.crs is None or crs == gdf.crs:
+                logger.debug(f"Skip reprojecting '{name}', no crs or crs already equal")
                 data[name] = gdf
                 continue
+            logger.debug(f"Reprojecting '{name}'")
             data[name] = gdf.to_crs(crs)
 
         # If inplace, just set the data and return nothing
@@ -244,6 +252,8 @@ i.e. a GeoDataFrame or run the appropriate `create` method with '{name}' as inpu
         column_name: str,
         method: str = "point",
         all_touched: bool = True,
+        fill_value: float | int = 0,
+        select: str | None = None,
         read_kwargs: dict | None = None,
     ) -> None:
         """Sample grid data to geometry data.
@@ -265,15 +275,21 @@ i.e. a GeoDataFrame or run the appropriate `create` method with '{name}' as inpu
             Whether to use all cells touched by the geometry when calculating the zonal
             statistics. This is only applicable when the goemetry data is not point data
             and method is not set 'point'. By default True.
+        fill_value : float | int, optional
+            The fill value for all entries that were not selected by `select`.
+            By default 0.
+        select : str, optional
+            Query to select for which entries of the geometry data to sample the grid
+            data for. By default None.
         read_kwargs : dict, optional
             Optional keyword arguments for reading the `grid_fname` data. These
             arguments are passed to the HydroMT
             :py:meth:`~hydromt.DataCatalog.get_rasterdataset` method. By default None.
-
         """
         # Assert the presence of the data
         self._assert_entry(geom_name)
 
+        logger.info(f"Sampling '{grid_fname}' to '{geom_name}' as '{column_name}'")
         # Get the data from the catalog
         grid_data = self.data_catalog.get_rasterdataset(
             data_like=grid_fname,
@@ -288,6 +304,8 @@ i.e. a GeoDataFrame or run the appropriate `create` method with '{name}' as inpu
             column_name=column_name,
             method=method,
             all_touched=all_touched,
+            fill_value=fill_value,
+            select=select,
         )
 
         # Set the data
@@ -312,6 +330,9 @@ i.e. a GeoDataFrame or run the appropriate `create` method with '{name}' as inpu
         """
         self._initialize()
         assert self._data is not None
+        logger.info(
+            f"Adding '{name}' ({len(data)} features) to {self.__class__.__name__}"
+        )
         if name in self._data and replace:
             logger.warning(f"Replacing geometry data: {name}")
 
@@ -350,8 +371,9 @@ column will be removed"
         # Add name to the content
         attrs[NAME] = name
 
+        logger.debug(f"Setting attributes of '{name}' (update: {update})")
         # Set the data
         if not update or name not in self.data_attrs:
             self.data_attrs[name] = self._variable.model_validate(attrs)
             return
-        self.data_attrs[name].update(**attrs)
+        self.data_attrs[name].update(values=attrs, append=True)

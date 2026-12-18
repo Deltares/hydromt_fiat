@@ -26,18 +26,22 @@ Attribution
 HydroMT-FIAT relies on these excellent libraries:
 
 - affine
+- boto3
 - geopandas
 - hydromt
-- minio
 - numpy
 - osmnx
+- pandas
 - pint
 - pydantic
 - pyproj
+- pyquadkey2
+- rasterio
 - requests
 - scipy
 - shapely
 - tomlkit
+- tqdm
 - xarray
 
 .. |pypi| image:: https://img.shields.io/pypi/v/hydromt-fiat

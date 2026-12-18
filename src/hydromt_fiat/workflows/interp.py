@@ -1,5 +1,6 @@
 """Interpolation workflows, e.g. combining 1D functions into an nD field."""
 
+import logging
 from collections.abc import Callable
 from typing import Any
 
@@ -12,6 +13,8 @@ __all__ = [
     "combine_1d_to_nd",
     "refine_nd_grid",
 ]
+
+logger = logging.getLogger(f"hydromt.{__name__}")
 
 
 def _expand(
@@ -322,6 +325,10 @@ def combine_1d_to_nd(
     if grid is None:
         grid = axes
     grid = [np.asarray(item, dtype=float) for item in grid]
+    logger.debug(
+        f"Combining {len(axes)} functions with rule '{rule}' "
+        f"on a grid of shape {tuple(len(item) for item in grid)}"
+    )
 
     # Evaluate the functions on the grid, constant outside of the axes
     evaluated = [
@@ -366,6 +373,7 @@ def refine_nd_grid(
     axes = [np.asarray(item, dtype=float) for item in axes]
     ndim = len(axes)
     while True:
+        limited = False
         # Get the field on the current grid
         field = fn(axes)
 
@@ -393,12 +401,19 @@ def refine_nd_grid(
             interval_error = slab.max(axis=1)
             capacity = max_points - len(axes[axis])
             flagged = np.flatnonzero(interval_error > tolerance)
+            limited = limited or len(flagged) > max(capacity, 0)
             flagged = flagged[np.argsort(-interval_error[flagged])][: max(capacity, 0)]
             if len(flagged) > 0:
                 axes[axis] = np.sort(np.concatenate([axes[axis], mids[axis][flagged]]))
                 inserted = True
         # Return when nothing is left to refine
         if not inserted:
+            if limited:
+                logger.warning(
+                    f"Refinement stopped at the maximum of {max_points} points per "
+                    "axis, the tolerance might not be met"
+                )
+            logger.info(f"Refined the grid to {[len(item) for item in axes]} points")
             return axes
 
 

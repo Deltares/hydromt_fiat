@@ -208,6 +208,65 @@ def test_rasterize(
     assert np.nansum(out3) < np.nansum(out)
 
 
+def test_rasterize_centroid(raster: xr.DataArray):
+    da_like = raster()
+    # A polygon covering multiple cells, the centroid is in cell (row 7, col 2)
+    gdf = gpd.GeoDataFrame(
+        {"value": [5.0]},
+        geometry=[box(1, 1, 4, 4)],
+        crs=4326,
+    )
+
+    # Call the function without and with the centroid option
+    out = rasterize(geom=gdf, column="value", ds_like=da_like, all_touched=True)
+    out_centroid = rasterize(
+        geom=gdf,
+        column="value",
+        ds_like=da_like,
+        all_touched=True,
+        centroid=True,
+    )
+
+    # Assert the output, only the cell containing the centroid is filled
+    assert out_centroid.raster.shape == da_like.raster.shape
+    assert np.nansum(out_centroid) == 5
+    assert np.count_nonzero(~np.isnan(out_centroid)) == 1
+    assert out_centroid.values[7, 2] == 5
+    assert np.count_nonzero(~np.isnan(out)) > 1
+
+
+def test_rasterize_centroid_no_mutation(raster: xr.DataArray):
+    gdf = gpd.GeoDataFrame(
+        {"value": [5.0]},
+        geometry=[box(1, 1, 4, 4)],
+        crs=4326,
+    )
+    geom = gdf.geometry.copy()
+
+    # Call the function
+    _ = rasterize(geom=gdf, column="value", ds_like=raster(), centroid=True)
+
+    # Assert the input geometries are untouched
+    assert gdf.geometry.geom_equals(geom).all()
+
+
+def test_rasterize_centroid_point(raster: xr.DataArray):
+    da_like = raster()
+    gdf = gpd.GeoDataFrame(
+        {"value": [5.0, 2.0]},
+        geometry=gpd.points_from_xy([1.5, 4.5], [1.5, 6.5]),
+        crs=4326,
+    )
+
+    # Call the function without and with the centroid option
+    out = rasterize(geom=gdf, column="value", ds_like=da_like)
+    out_centroid = rasterize(geom=gdf, column="value", ds_like=da_like, centroid=True)
+
+    # Assert the output, points are not affected by the centroid option
+    np.testing.assert_array_equal(out_centroid.values, out.values)
+    assert np.nansum(out_centroid) == 7
+
+
 @pytest.mark.parametrize("all_touched", [False, True])
 def test_rasterize_lazy(
     all_touched: bool,
